@@ -819,6 +819,14 @@ private enum LocalLyrics {
 // Translate distinct lines independently so a reordered/removed separator can
 // never attach one lyric's translation to another lyric's timestamp.
 private enum TraditionalChineseLyrics {
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 12
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
     static func translateLine(_ text: String) async throws -> String {
         let fields = [("client", "dict-chrome-ex"), ("sl", "auto"),
                       ("tl", "zh-TW"), ("dt", "t"), ("q", text)]
@@ -831,8 +839,8 @@ private enum TraditionalChineseLyrics {
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.setValue("BitChord iOS", forHTTPHeaderField: "User-Agent")
         request.httpBody = body.data(using: .utf8)
-        request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
+        request.timeoutInterval = 8
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               let root = try JSONSerialization.jsonObject(with: data) as? [Any],
               let chunks = root.first as? [Any] else { throw URLError(.badServerResponse) }
@@ -842,27 +850,39 @@ private enum TraditionalChineseLyrics {
         return result
     }
 
-    static func translate(_ lines: [String]) async -> [String?] {
+    @MainActor
+    static func translate(_ lines: [String], cached: [String: String],
+                          onProgress: ([String: String]) -> Void) async -> [String: String] {
         var unique: [String] = []
         var seen = Set<String>()
         for line in lines where !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if seen.insert(line).inserted { unique.append(line) }
+            if cached[line] == nil && seen.insert(line).inserted { unique.append(line) }
         }
-        var answers: [String: String] = [:]
-        // Keep concurrency low and reuse repeated chorus lines.
+        var answers = cached
+        var failedBatches = 0
+        let deadline = Date().addingTimeInterval(45)
+        // Limit work on a blocked connection. Individual lines appear as they
+        // arrive; a retry only requests lines that did not already succeed.
         for start in stride(from: 0, to: unique.count, by: 3) {
-            if Task.isCancelled { break }
+            if Task.isCancelled || Date() >= deadline || failedBatches >= 2 { break }
             let batch = Array(unique[start..<min(start + 3, unique.count)])
+            var successes = 0
             await withTaskGroup(of: (String, String?).self) { group in
                 for line in batch {
                     group.addTask { (line, try? await translateLine(line)) }
                 }
                 for await (line, result) in group {
-                    if let result { answers[line] = result }
+                    guard !Task.isCancelled else { continue }
+                    if let result {
+                        answers[line] = result
+                        successes += 1
+                        onProgress(answers)
+                    }
                 }
             }
+            failedBatches = successes == 0 ? failedBatches + 1 : 0
         }
-        return lines.map { answers[$0] }
+        return answers
     }
 }
 
@@ -875,6 +895,8 @@ private struct LyricsView: View {
     @State private var message: String?
     @State private var translationEnabled = true
     @State private var translationRevision = 0
+    @State private var lyricsRevision = 0
+    @State private var translationCache: [String: String] = [:]
     @State private var translatedLines: [String?] = []
     @State private var translating = false
     @State private var translationMessage: String?
@@ -948,7 +970,15 @@ private struct LyricsView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 3) {
                     if translating { Text("Translating to Traditional Chinese…") }
-                    if let translationMessage { Text(translationMessage) }
+                    if let translationMessage {
+                        Text(translationMessage)
+                        if translationEnabled && !translating {
+                            Button("重試未翻譯的歌詞") { translationRevision += 1 }
+                        }
+                    }
+                    if message != nil && !loading {
+                        Button("重新載入歌詞") { lyricsRevision += 1 }
+                    }
                     Text("Lyrics sent to Google Translate when translation is on.")
                 }
                 .font(.caption).foregroundStyle(.secondary)
@@ -964,10 +994,11 @@ private struct LyricsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .task(id: player.currentSong?.id) {
+            .task(id: "\(player.currentSong?.id ?? "")-\(lyricsRevision)") {
                 record = nil
                 lines = []
                 translatedLines = []
+                translationCache = [:]
                 translationMessage = nil
                 translationRevision += 1
                 message = nil
@@ -978,6 +1009,7 @@ private struct LyricsView: View {
                     let result = try await LocalLyrics.lookup(song: song, duration: player.duration)
                     guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
                     record = result
+                    if result == nil { message = "No matching lyrics found. Try again later." }
                     lines = LocalLyrics.parse(result?.syncedLyrics ?? "")
                     translationRevision += 1
                     if result?.instrumental == true && lines.isEmpty && (result?.plainLyrics ?? "").isEmpty {
@@ -995,14 +1027,19 @@ private struct LyricsView: View {
                 guard translationEnabled, record != nil else { return }
                 let input = sourceLines
                 guard input.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return }
-                translatedLines = []
+                translatedLines = input.map { translationCache[$0] }
                 translating = true
-                let output = await TraditionalChineseLyrics.translate(input)
+                let answers = await TraditionalChineseLyrics.translate(input, cached: translationCache) { progress in
+                    guard !Task.isCancelled else { return }
+                    translationCache = progress
+                    translatedLines = input.map { progress[$0] }
+                }
                 guard !Task.isCancelled else { return }
-                translatedLines = output
+                translationCache = answers
+                translatedLines = input.map { answers[$0] }
                 translating = false
-                if zip(input, output).contains(where: { !$0.0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.1 == nil }) {
-                    translationMessage = "Some lines could not be translated. Original lyrics remain available."
+                if input.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && answers[$0] == nil }) {
+                    translationMessage = "部分歌詞翻譯未完成，原文仍可使用。"
                 }
             }
         }

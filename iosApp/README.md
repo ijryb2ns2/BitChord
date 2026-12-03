@@ -197,3 +197,13 @@ network, with repeated lines reused during the request. Rate limits, missing
 lyrics, connectivity and third-party service changes can prevent or partially
 prevent translation; the original remains visible. No translation is guaranteed
 for every track. This code has not been built or tested on a device.
+
+
+Translation results appear progressively. A small in-memory cache avoids
+retranslating repeated lines while the lyrics sheet remains open. Requests use
+short network timeouts; work stops after a 45-second scheduling budget or two
+consecutive fully failed batches, then offers a retry for missing lines. An
+already-running batch can take longer than the scheduling budget, and system
+network behavior still needs testing. Reopening the sheet discards this cache.
+Lyrics lookup also offers a retry. Exact matching can fail for differing song or
+artist metadata; translation cannot run without retrieved lyrics.
