@@ -532,6 +532,25 @@ struct NowPlayingView: View {
                 }
                 .font(.title)
 
+                Menu {
+                    ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in
+                        Button { player.setPlaybackSpeed(speed) } label: {
+                            if speed == player.playbackSpeed {
+                                Label(String(format: "%g×", speed), systemImage: "checkmark")
+                            } else {
+                                Text(String(format: "%g×", speed))
+                            }
+                        }
+                    }
+                } label: {
+                    Label(String(format: "Speed %g×", player.playbackSpeed), systemImage: "speedometer")
+                }
+                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                if player.playbackSpeed != 1 {
+                    Text("Automatic transitions are paused at this speed.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 Button { player.cycleRepeatMode() } label: {
                     Label(player.repeatMode.label, systemImage: player.repeatMode == .one ? "repeat.1" : "repeat")
                 }

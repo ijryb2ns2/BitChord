@@ -43,6 +43,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var queue: [Song] = []
     @Published private(set) var currentIndex = -1
     @Published private(set) var isPlaying = false
+    @Published private(set) var playbackSpeed: Float = 1
     @Published private(set) var repeatMode = RepeatMode(rawValue: UserDefaults.standard.string(forKey: "playback.repeat") ?? "") ?? .off
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -277,10 +278,26 @@ final class PlayerManager: ObservableObject {
         prepareNext()
     }
 
+    func setPlaybackSpeed(_ speed: Float) {
+        let supported: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+        guard supported.contains(speed), !isSwitchingVideo, !isAddonSwitching else { return }
+        guard speed != playbackSpeed else { return }
+        cancelMix()
+        playbackSpeed = speed
+        if isPlaying { resumeCurrentPlayer() }
+        prepareNext()
+        updateNowPlaying()
+    }
+
+    private func resumeCurrentPlayer() {
+        player.play()
+        player.rate = playbackSpeed
+    }
+
     func play() {
         guard player.currentItem != nil else { return }
         if duration > 0, currentTime >= duration - 0.05 { player.seek(to: .zero) }
-        player.play()
+        resumeCurrentPlayer()
         if isMixing { standby.play(); standby.rate = beatRate }
         isPlaying = true
         updateNowPlaying()
@@ -378,7 +395,7 @@ final class PlayerManager: ObservableObject {
                         self.addonMessage = "Addon playback failed; restored the previous stream."
                         self.player.replaceCurrentItem(with: oldItem)
                         self.player.seek(to: position)
-                        if self.isPlaying { self.player.play() }
+                        if self.isPlaying { self.resumeCurrentPlayer() }
                         self.prepareNext()
                     } else if newItem.status == .readyToPlay {
                         self.addonStatus = nil
@@ -401,12 +418,12 @@ final class PlayerManager: ObservableObject {
                 self.addonMessage = "Addon playback timed out; restored the previous stream."
                 self.player.replaceCurrentItem(with: oldItem)
                 self.player.seek(to: position)
-                if self.isPlaying { self.player.play() }
+                if self.isPlaying { self.resumeCurrentPlayer() }
                 self.prepareNext()
             }
             isVideoMode = false
             player.seek(to: position)
-            if isPlaying { player.play() }
+            if isPlaying { resumeCurrentPlayer() }
         } catch {
             guard addonSwitchGeneration == token else { return }
             isAddonSwitching = false
@@ -448,7 +465,7 @@ final class PlayerManager: ObservableObject {
                     Task { @MainActor [weak self] in
                         guard let self, self.videoSwitchGeneration == token,
                               self.currentSong?.id == song.id else { return }
-                        if wasPlaying && self.isPlaying { self.player.play() }
+                        if wasPlaying && self.isPlaying { self.resumeCurrentPlayer() }
                         self.prepareNext()
                         self.updateNowPlaying()
                     }
@@ -533,10 +550,10 @@ final class PlayerManager: ObservableObject {
         beatStart = nil
         beatIncomingStart = nil
         beatRate = 1
-        beatSyncStatus = beatSyncEnabled ? "Analyzing full tracks…" : "Off"
+        beatSyncStatus = playbackSpeed != 1 ? "Transition paused while playback speed is changed" : (beatSyncEnabled ? "Analyzing full tracks…" : "Off")
         generation += 1
         let token = generation
-        guard !sleepAfterCurrentTrack, repeatMode != .one, mixEnabled, let song = nextSong, player.currentItem != nil else { return }
+        guard !sleepAfterCurrentTrack, repeatMode != .one, playbackSpeed == 1, mixEnabled, let song = nextSong, player.currentItem != nil else { return }
         preparationTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -632,7 +649,7 @@ final class PlayerManager: ObservableObject {
                         Task { @MainActor [weak self, weak item] in
                             guard let self, let item, self.player.currentItem === item,
                                   self.repeatMode == .one, self.isPlaying else { return }
-                            if finished { self.player.play() }
+                            if finished { self.resumeCurrentPlayer() }
                             else { self.isPlaying = false; self.updateNowPlaying() }
                         }
                     }
@@ -660,7 +677,7 @@ final class PlayerManager: ObservableObject {
             standbyReady = false
             beatSyncStatus = "Beat missed — normal playback"
         }
-        if !isMixing, !isSwitchingVideo, !isAddonSwitching, !sleepAfterCurrentTrack, repeatMode != .one, mixEnabled, standbyReady, nextSong != nil,
+        if !isMixing, !isSwitchingVideo, !isAddonSwitching, !sleepAfterCurrentTrack, repeatMode != .one, playbackSpeed == 1, mixEnabled, standbyReady, nextSong != nil,
            seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)
@@ -819,7 +836,7 @@ final class PlayerManager: ObservableObject {
         }
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
-        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? Double(playbackSpeed) : 0.0
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }

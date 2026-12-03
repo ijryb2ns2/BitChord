@@ -250,3 +250,12 @@ the last queue item back to the first using ordinary loading (no wraparound
 crossfade). Stop-after-current-track takes precedence over repeating. The
 setting persists but the queue itself does not. This has not been built or
 tested on a device, including interruptions and stream expiry.
+
+## Experimental playback speed
+
+Now Playing offers 0.5×, 0.75×, 1×, 1.25×, 1.5× and 2×. The chosen speed
+lasts for the current app session and is applied when playback resumes or the
+track changes. AutoMix/crossfade preparation is paused at speeds other than 1×;
+returning to 1× re-enables the existing transition settings. Supported rates and
+pitch behavior depend on the stream and AVPlayer. Lock-screen rate display,
+video, background playback, addon streams and transitions need device testing.
