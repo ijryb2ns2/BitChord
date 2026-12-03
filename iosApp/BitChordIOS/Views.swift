@@ -6,23 +6,66 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var player: PlayerManager
+    @State private var showPlayer = false
 
     var body: some View {
         TabView {
             GuestHomeView()
                 .tabItem { Label("首頁", systemImage: "house") }
-            SearchView()
-                .tabItem {
-                    Label("Search", systemImage: "magnifyingglass")
-                }
             LibraryView()
-                .tabItem { Label("Library", systemImage: "music.note.list") }
-            NowPlayingView()
-                .tabItem {
-                    Label("Now Playing", systemImage: "play.circle")
+                .tabItem { Label("音樂庫", systemImage: "music.note.list") }
+            SearchView()
+                .tabItem { Label("搜尋", systemImage: "magnifyingglass") }
+        }
+        // Android docks a mini-player above its navigation bar instead of
+        // dedicating a tab to the full player.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let song = player.currentSong {
+                HStack(spacing: 12) {
+                    Button { showPlayer = true } label: {
+                        HStack(spacing: 12) {
+                            AsyncImage(url: song.thumbnailURL) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { Color.gray.opacity(0.3) }
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(song.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("開啟正在播放：\(song.title)，\(song.artist)")
+                    Button { player.togglePlayPause() } label: {
+                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            .frame(width: 40, height: 44)
+                    }
+                    .accessibilityLabel(player.isPlaying ? "暫停" : "播放")
+                    Button { player.next() } label: {
+                        Image(systemName: "forward.end.fill").frame(width: 40, height: 44)
+                    }
+                    .disabled(player.nextSong == nil && player.repeatMode != .all)
+                    .accessibilityLabel("下一首")
                 }
-            GlobalSettingsView()
-                .tabItem { Label("設定", systemImage: "gearshape") }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.horizontal, 10).padding(.bottom, 6)
+            }
+        }
+        .fullScreenCover(isPresented: $showPlayer) {
+            ZStack(alignment: .topLeading) {
+                NowPlayingView()
+                Button { showPlayer = false } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.headline).frame(width: 44, height: 44)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel("關閉播放畫面")
+                .padding(.leading, 16).padding(.top, 8)
+            }
         }
         .environmentObject(player.library)
         .environmentObject(player.offline)
@@ -179,7 +222,7 @@ struct GlobalSettingsView: View {
                 }
 
                 Section {
-                    Text("iOS 版本仍在開發中。登入、下載和 Android 的完整設定尚未移植；此頁只顯示目前可用的控制。")
+                    Text("iOS 版本仍在開發中。登入與 Android 的完整設定尚未移植；此頁只顯示目前可用的控制。")
                         .foregroundStyle(.secondary)
                 } header: {
                     Text("關於此版本")
@@ -286,6 +329,7 @@ struct GuestHomeView: View {
     @State private var content: InnerTubeClient.BrowseContent?
     @State private var loading = false
     @State private var errorMessage: String?
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
@@ -300,6 +344,13 @@ struct GuestHomeView: View {
                 if let content { GuestBrowseContents(content: content) }
             }
             .navigationTitle("首頁")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("設定")
+                }
+            }
+            .sheet(isPresented: $showSettings) { GlobalSettingsView() }
             .task { if content == nil { await load() } }
             .refreshable { await load() }
         }
@@ -400,8 +451,8 @@ struct SearchView: View {
                     }
                 }
             }
-            .navigationTitle("BitChord")
-            .searchable(text: $query, prompt: "Search YouTube Music")
+            .navigationTitle("搜尋")
+            .searchable(text: $query, prompt: "搜尋 YouTube Music")
             .onSubmit { startSearch() }
             .onChange(of: filter) { _ in
                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startSearch() }
@@ -536,7 +587,7 @@ struct LibraryView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Library")
+            .navigationTitle("音樂庫")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { playlistName = ""; creatingPlaylist = true } label: {

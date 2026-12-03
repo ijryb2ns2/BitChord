@@ -382,3 +382,12 @@ sample-accurate and the preview may differ from the eventual transition. It
 uses downloaded audio when present, otherwise resolves network streams. It has
 not been built or device-tested; audio interruptions, seek completion, timer
 behavior and iPad layout need verification.
+
+## Android-style navigation (work in progress)
+
+The iOS shell now docks a mini-player above the navigation and opens the full
+player from it, with settings accessible from the home toolbar. This is an
+initial adaptation of Android's navigation, not a pixel-identical port: Android's
+Explore and Radio tabs, scroll-responsive glass bar, and many player, search and
+settings layouts and features have not yet been ported. The iOS layout has not
+been compiled or tested on devices.
