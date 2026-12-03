@@ -302,6 +302,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showMixSettings = false
     @State private var showQueue = false
+    @State private var showLyrics = false
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -376,6 +377,11 @@ struct NowPlayingView: View {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
+
+                Button { showLyrics = true } label: {
+                    Label("Lyrics", systemImage: "text.quote")
+                }
+                .sheet(isPresented: $showLyrics) { LyricsView() }
 
                 Button { showQueue = true } label: {
                     Label("Queue (\(player.upcomingSongs.count))", systemImage: "text.line.first.and.arrowtriangle.forward")
@@ -725,5 +731,163 @@ final class ArtworkVideoSurface: UIView {
         videoLayer.player = nil
         player = nil
         currentURL = nil
+    }
+}
+
+// LRCLIB provides line timing, not the word/syllable timing of Android's
+// richer providers. Request only after the listener opens the lyrics sheet.
+private struct LyricsRecord: Decodable {
+    let trackName: String
+    let artistName: String
+    let duration: Double?
+    let instrumental: Bool?
+    let plainLyrics: String?
+    let syncedLyrics: String?
+}
+
+private struct TimedLyric {
+    let time: Double
+    let text: String
+}
+
+private enum LocalLyrics {
+    static func lookup(song: Song, duration: Double) async throws -> LyricsRecord? {
+        var parts = URLComponents(string: "https://lrclib.net/api/search")!
+        parts.queryItems = [URLQueryItem(name: "track_name", value: song.title),
+                            URLQueryItem(name: "artist_name", value: song.artist)]
+        guard let url = parts.url else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("BitChord iOS (https://github.com/ijryb2ns2/BitChord)", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        let records = try JSONDecoder().decode([LyricsRecord].self, from: data)
+        func normalized(_ text: String) -> String {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        // Avoid presenting a cover or different title as the requested song.
+        let matching = records.filter {
+            normalized($0.trackName) == normalized(song.title) &&
+            normalized($0.artistName) == normalized(song.artist) &&
+            (duration <= 0 || $0.duration == nil || abs(($0.duration ?? 0) - duration) <= 10)
+        }
+        return matching.sorted {
+            let leftSynced = !($0.syncedLyrics ?? "").isEmpty
+            let rightSynced = !($1.syncedLyrics ?? "").isEmpty
+            if leftSynced != rightSynced { return leftSynced }
+            guard duration > 0 else { return false }
+            return abs(($0.duration ?? duration) - duration) < abs(($1.duration ?? duration) - duration)
+        }.first { $0.instrumental == true || !($0.syncedLyrics ?? "").isEmpty || !($0.plainLyrics ?? "").isEmpty }
+    }
+
+    static func parse(_ lrc: String) -> [TimedLyric] {
+        guard let pattern = try? NSRegularExpression(pattern: #"\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]"#) else { return [] }
+        var lines: [TimedLyric] = []
+        for raw in lrc.components(separatedBy: .newlines) {
+            let ns = raw as NSString
+            let matches = pattern.matches(in: raw, range: NSRange(location: 0, length: ns.length))
+            guard let first = matches.first, first.range.location == 0 else { continue }
+            var stamps: [NSTextCheckingResult] = []
+            var end = 0
+            for match in matches {
+                let between = ns.substring(with: NSRange(location: end, length: match.range.location - end))
+                guard between.trimmingCharacters(in: .whitespaces).isEmpty else { break }
+                stamps.append(match)
+                end = NSMaxRange(match.range)
+            }
+            let text = ns.substring(from: end).trimmingCharacters(in: .whitespacesAndNewlines)
+            for stamp in stamps {
+                guard let minutes = Double(ns.substring(with: stamp.range(at: 1))),
+                      let seconds = Double(ns.substring(with: stamp.range(at: 2))), seconds < 60 else { continue }
+                let fractionRange = stamp.range(at: 3)
+                let fraction: Double
+                if fractionRange.location != NSNotFound {
+                    let digits = ns.substring(with: fractionRange)
+                    fraction = (Double(digits) ?? 0) / pow(10, Double(digits.count))
+                } else { fraction = 0 }
+                lines.append(TimedLyric(time: minutes * 60 + seconds + fraction, text: text))
+            }
+        }
+        return lines.sorted { $0.time < $1.time }
+    }
+}
+
+private struct LyricsView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var record: LyricsRecord?
+    @State private var lines: [TimedLyric] = []
+    @State private var loading = false
+    @State private var message: String?
+
+    private var activeIndex: Int? {
+        lines.indices.last { lines[$0].time <= player.currentTime }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if loading {
+                    ProgressView("Loading lyrics…")
+                } else if let message {
+                    Text(message).foregroundStyle(.secondary).padding()
+                } else if !lines.isEmpty {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            LazyVStack(alignment: .leading, spacing: 20) {
+                                ForEach(lines.indices, id: \.self) { index in
+                                    Button { player.seek(to: lines[index].time) } label: {
+                                        Text(lines[index].text.isEmpty ? "♪" : lines[index].text)
+                                            .font(.title3.weight(index == activeIndex ? .bold : .regular))
+                                            .foregroundStyle(index == activeIndex ? Color.primary : Color.secondary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .id(index)
+                                }
+                            }.padding()
+                        }
+                        .onChange(of: activeIndex) { index in
+                            if let index { withAnimation { proxy.scrollTo(index, anchor: .center) } }
+                        }
+                        .onAppear {
+                            if let index = activeIndex { proxy.scrollTo(index, anchor: .center) }
+                        }
+                    }
+                } else if let text = record?.plainLyrics, !text.isEmpty {
+                    ScrollView { Text(text).frame(maxWidth: .infinity, alignment: .leading).padding() }
+                } else {
+                    Text("No lyrics found.").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Lyrics · LRCLIB")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task(id: player.currentSong?.id) {
+                record = nil
+                lines = []
+                message = nil
+                loading = false
+                guard let song = player.currentSong else { return }
+                loading = true
+                do {
+                    let result = try await LocalLyrics.lookup(song: song, duration: player.duration)
+                    guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
+                    record = result
+                    lines = LocalLyrics.parse(result?.syncedLyrics ?? "")
+                    if result?.instrumental == true && lines.isEmpty && (result?.plainLyrics ?? "").isEmpty {
+                        message = "This track is marked instrumental."
+                    }
+                } catch {
+                    guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
+                    message = "Lyrics could not be loaded. Check your connection and try again."
+                }
+                loading = false
+            }
+        }
     }
 }

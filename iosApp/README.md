@@ -174,3 +174,14 @@ network connection. They do not sync with YouTube Music, other devices, or
 Android, and uninstalling the app can remove them. If saved data cannot be
 decoded, editing is disabled rather than overwriting it. This feature has not
 been compiled or tested on a device.
+
+## Experimental lyrics
+
+The Now Playing Lyrics button searches LRCLIB when opened, sending the current
+song title and artist to that service. It displays line-synced LRC when an exact
+normalized title/artist match is found (and duration is within 10 seconds if
+known), otherwise plain lyrics if available. Tap a timed line to seek. Matches
+may be missing or incorrect, and no word-by-word timing, translations, provider
+selection, or offline lyrics are implemented. LRCLIB is a third-party service;
+network availability and matching vary. This has not been compiled or tested on
+a device.
