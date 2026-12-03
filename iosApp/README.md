@@ -108,8 +108,8 @@ prefers a nearby energy change and adjusts the next track's speed by at most
 protected or unsupported streams, partial decoding, uncertain rhythm, late
 results, and unsuccessful seeking fall back to regular playback. Manual cue
 points take precedence. These energy changes are not semantic sections such as
-verse, chorus or a vocal-free passage; a single global BPM/phase does not track
-tempo drift. The algorithm can make mistakes and is not a port of the Android
+verse, chorus or a vocal-free passage. BPM is estimated globally, while beat
+phase is estimated again near each transition; tempo drift can still cause errors. The algorithm can make mistakes and is not a port of the Android
 AutoMix ML pipeline. Device testing with real tracks and interruptions is still
 required; this does not guarantee Spotify-equivalent transitions.
 ## Experimental Apple Music motion artwork
@@ -133,3 +133,10 @@ Mode may show the still preview). The downloaded video is cached and old files
 are cleaned at a later launch. Apple Music lookup, HLS export, the actual lock
 screen layout on iPhone/iPad, and the whole feature require device testing; no
 animated lock-screen result is guaranteed.
+
+The playback controller checks incoming playback before lowering outgoing audio;
+if it stalls or misses the estimated beat, it returns to normal playback rather
+than fading into silence. Timing uses periodic AVPlayer callbacks, not an
+AVAudioEngine sample clock, so it is not sample-accurate. On a macOS/Xcode host,
+run `iosApp/tests/run-beat-tests.sh` for synthetic estimator sanity checks;
+real-device tests remain necessary.

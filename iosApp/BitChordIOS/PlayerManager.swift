@@ -60,6 +60,7 @@ final class PlayerManager: ObservableObject {
     private var standbyReady = false
     private var mixStart = 0.0
     private var mixLength = 0.0
+    private var waitingForIncoming = false
     private var beatStart: Double?
     private var beatIncomingStart: Double?
     private var beatRate: Float = 1
@@ -165,6 +166,7 @@ final class PlayerManager: ObservableObject {
         preparationTask?.cancel()
         preparationTask = nil
         isMixing = false
+        waitingForIncoming = false
         standby.pause()
         standby.volume = 1
         player.volume = 1
@@ -242,7 +244,6 @@ final class PlayerManager: ObservableObject {
                             let ratio = a.bpm / b.bpm
                             let length = self.player.currentItem?.duration.seconds ?? 0
                             if ratio.isFinite, (0.92...1.08).contains(ratio), length.isFinite, length > 0 {
-                                let period = 60 / a.bpm
                                 let desired = max(0, length - self.mixSeconds)
                                 // Prefer a nearby energy change, but never skip more
                                 // than 8 seconds or schedule a transition in the past.
@@ -250,11 +251,11 @@ final class PlayerManager: ObservableObject {
                                     abs($0 - desired) <= 8 && $0 >= self.currentTime + 2 && $0 <= length - 2
                                 }
                                 let preferred = candidates.min { abs($0 - desired) < abs($1 - desired) } ?? desired
-                                let start = a.phaseSeconds + ceil((preferred - a.phaseSeconds) / period) * period
-                                let incomingPeriod = 60 / b.bpm
                                 let entryChange = b.energyChanges.first { $0 >= 1 && $0 <= min(8, b.duration - 2) } ?? 0
-                                let entry = b.phaseSeconds + ceil((entryChange - b.phaseSeconds) / incomingPeriod) * incomingPeriod
-                                if start >= self.currentTime + 1, start < length - 0.25, entry >= 0, entry < b.duration - 0.25 {
+                                if let start = a.firstBeat(atOrAfter: preferred),
+                                   let entry = b.firstBeat(atOrAfter: entryChange),
+                                   start >= self.currentTime + 1, start < length - 0.25,
+                                   entry >= 0, entry < b.duration - 0.25 {
                                     self.beatStart = start
                                     self.beatIncomingStart = entry
                                     self.beatRate = Float(ratio)
@@ -301,13 +302,13 @@ final class PlayerManager: ObservableObject {
     }
 
     private func installObservers() {
-        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] time in
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: .main) { [weak self] time in
             Task { @MainActor [weak self] in self?.tick(time.seconds) }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] note in
             Task { @MainActor [weak self] in
                 guard let self, let item = note.object as? AVPlayerItem, item === self.player.currentItem else { return }
-                if self.isMixing { self.finishMix() }
+                if self.isMixing && !self.waitingForIncoming { self.finishMix() }
                 else if self.nextSong != nil { self.next() }
                 else { self.isPlaying = false; self.updateNowPlaying() }
             }
@@ -334,10 +335,41 @@ final class PlayerManager: ObservableObject {
             mixLength = min(mixSeconds, duration - seconds)
             guard mixLength > 0 else { return }
             isMixing = true
+            waitingForIncoming = true
+            standby.volume = 0
             standby.play()
             standby.rate = beatRate
         }
         if isMixing {
+            if standby.timeControlStatus != .playing {
+                // Never fade the current song into a stalled/silent player.
+                let timeout = beatStart == nil ? 2.0 : 0.2
+                if !waitingForIncoming || seconds - mixStart > timeout {
+                    standby.pause()
+                    standbyReady = false
+                    isMixing = false
+                    waitingForIncoming = false
+                    player.volume = 1
+                    beatSyncStatus = "Incoming audio delayed — normal playback"
+                }
+                return
+            }
+            if waitingForIncoming {
+                // Playback can begin late because of network buffering.
+                if beatStart != nil && seconds - mixStart > 0.2 {
+                    standby.pause()
+                    standbyReady = false
+                    isMixing = false
+                    waitingForIncoming = false
+                    player.volume = 1
+                    beatSyncStatus = "Beat missed — normal playback"
+                    return
+                }
+                waitingForIncoming = false
+                mixStart = seconds
+                mixLength = min(mixSeconds, duration - seconds)
+                guard mixLength > 0 else { return }
+            }
             let progress = min(1, max(0, (seconds - mixStart) / mixLength))
             if mixCurve == .smooth {
                 player.volume = Float(cos(progress * .pi / 2))
@@ -365,6 +397,7 @@ final class PlayerManager: ObservableObject {
         standbyStatus = nil
         standbyReady = false
         isMixing = false
+        waitingForIncoming = false
         currentIndex += 1
         refreshPairSettings()
         if let song = currentSong { loadLockArtwork(for: song) }

@@ -79,6 +79,43 @@ struct TrackAnalysis {
     let confidence: Double
     let duration: Double
     let energyChanges: [Double]
+    private let onsetEnvelope: [Double]
+    private let frameSeconds: Double
+
+    /// Align using onset information close to the actual transition, rather
+    /// than extrapolating an early-song phase across the entire track.
+    func firstBeat(atOrAfter anchor: Double) -> Double? {
+        guard anchor.isFinite, anchor >= 0, anchor < duration, bpm.isFinite, bpm > 0 else { return nil }
+        let period = 60 / bpm
+        let from = max(0, anchor - 8)
+        let to = min(duration, anchor + 8)
+        let first = max(0, Int(from / frameSeconds))
+        let last = min(onsetEnvelope.count, Int(to / frameSeconds))
+        guard last - first >= Int(4 / frameSeconds) else { return nil }
+        let window = onsetEnvelope[first..<last]
+        let mean = window.reduce(0, +) / Double(window.count)
+        guard mean > 0.0005 else { return nil }
+        let phaseCount = max(1, Int((period / frameSeconds).rounded()))
+        var bestScore = -Double.infinity, bestOffset = 0.0, scores = 0.0
+        for candidate in 0..<phaseCount {
+            let offset = Double(candidate) * frameSeconds
+            var t = Double(first) * frameSeconds + offset
+            var score = 0.0, count = 0
+            while t < Double(last) * frameSeconds {
+                let index = Int((t / frameSeconds).rounded())
+                if index >= first && index < last { score += onsetEnvelope[index]; count += 1 }
+                t += period
+            }
+            let average = count > 0 ? score / Double(count) : 0
+            scores += average
+            if average > bestScore { bestScore = average; bestOffset = offset }
+        }
+        // A flat local onset pattern provides no reliable phase.
+        guard bestScore > max(0.0005, scores / Double(phaseCount) * 1.15) else { return nil }
+        let origin = Double(first) * frameSeconds + bestOffset
+        let beat = origin + ceil((anchor - origin) / period) * period
+        return beat >= 0 && beat < duration ? beat : nil
+    }
 
     static func analyze(url: URL) async throws -> TrackAnalysis? {
         let asset = AVURLAsset(url: url)
@@ -191,6 +228,7 @@ struct TrackAnalysis {
             }
         }
         return TrackAnalysis(bpm: 60 / period, phaseSeconds: phase,
-                             confidence: confidence, duration: duration, energyChanges: changes)
+                             confidence: confidence, duration: duration, energyChanges: changes,
+                             onsetEnvelope: onset, frameSeconds: frameSeconds)
     }
 }
