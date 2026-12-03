@@ -2,10 +2,6 @@ name: iOS unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'iosApp/**'
-      - '.github/workflows/ios-unsigned.yml'
 
 permissions:
   contents: read
