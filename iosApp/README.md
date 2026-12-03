@@ -47,8 +47,7 @@ volume crossfade and choose a linear or equal-power curve. Pair settings persist
 on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
-Android AutoMix or the pictured waveform editor: it has no key detection, EQ,
-effects or audio preview. Experimental BPM sync attempts whole-track rhythm and energy analysis
+Android AutoMix or the pictured waveform editor: it has no key detection, EQ or effects. An approximate manual-cue audio preview is available. Experimental BPM sync attempts whole-track rhythm and energy analysis
 and may fall back to an ordinary fade. Waveform markers can select the
 current fade start and next song start within the displayed segments. The editor
 attempts to decode and display short waveform segments; protected or unsupported
@@ -365,3 +364,21 @@ track lists. Innertube is unofficial and can change or reject requests. Parser
 fixtures can be run on a Mac with `iosApp/tests/run-browse-tests.sh`; neither
 those tests nor the UI have been run here. Device, network, rotation and iPad
 Split View testing remain necessary.
+
+
+## Experimental transition audio preview
+
+In Edit transition, enable crossfade and tap 試聽轉場 to audition the current
+and next song at the selected manual cues and volume curve. It pauses normal
+playback, which remains paused until manually resumed. Preview stops when the
+sheet closes, the app backgrounds, the track or editor settings change, normal
+playback resumes, buffering stalls, or the sleep timer expires. A 15-second
+preparation watchdog cancels loading if possible.
+
+This is a separate approximate 1× preview, not the production AutoMix engine:
+it does not preview automatic BPM/phase matching, EQ, effects, playback speed,
+or addon source playback. Two independently buffered AVPlayers are not
+sample-accurate and the preview may differ from the eventual transition. It
+uses downloaded audio when present, otherwise resolves network streams. It has
+not been built or device-tested; audio interruptions, seek completion, timer
+behavior and iPad layout need verification.

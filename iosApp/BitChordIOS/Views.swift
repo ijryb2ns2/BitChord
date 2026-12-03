@@ -1228,6 +1228,8 @@ struct NowPlayingView: View {
 struct TransitionSettingsView: View {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var preview = TransitionPreview()
     @State private var enabled = false
     @State private var seconds = 6.0
     @State private var curve: PlayerManager.FadeCurve = .smooth
@@ -1297,7 +1299,27 @@ struct TransitionSettingsView: View {
                         }
                         Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
                     }
-                    Text("Waveforms show up to 12 seconds of audio when decoding is supported. The fade may be shortened if the current song ends. BPM matching is experimental; EQ, effects and audio preview are not available yet. If the next track is not ready or seeking fails, normal playback is used.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Button {
+                                if preview.preparing || preview.playing { preview.stop(message: "試聽已停止；原播放仍暫停。") }
+                                else if let current = player.currentSong, let next = player.nextSong {
+                                    preview.start(owner: player, current: current, next: next, seconds: seconds,
+                                                  curve: curve, outgoingCue: outgoingCue, incomingCue: incomingCue)
+                                }
+                            } label: {
+                                Label(preview.preparing || preview.playing ? "停止試聽" : "試聽轉場", systemImage: preview.preparing || preview.playing ? "stop.fill" : "headphones")
+                            }
+                            .disabled(!enabled || player.currentSong == nil || player.nextSong == nil ||
+                                      player.isLoading || player.isSwitchingVideo || player.isAddonSwitching || player.addonSourceInfo != nil)
+                            if preview.preparing { ProgressView() }
+                        }
+                        if preview.playing { ProgressView(value: preview.progress) }
+                        if let message = preview.message { Text(message).font(.caption).foregroundStyle(.secondary) }
+                        Text("試聽會暫停原播放並以 1× 測試手動接點與音量曲線，不包含自動 BPM 對拍或效果；結束後請自行恢復播放。Addon 來源暫不支援試聽。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("Waveforms show up to 12 seconds of audio when decoding is supported. The fade may be shortened if the current song ends. BPM matching is experimental; EQ and effects are not available yet. If the next track is not ready or seeking fails, normal playback is used.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 600)
@@ -1318,6 +1340,16 @@ struct TransitionSettingsView: View {
                     .disabled(currentID == nil || nextID == nil || player.currentSong?.id != currentID || player.nextSong?.id != nextID)
                 }
             }
+            .onDisappear { preview.stop() }
+            .onChange(of: player.currentSong?.id) { _ in preview.stop() }
+            .onChange(of: player.nextSong?.id) { _ in preview.stop() }
+            .onChange(of: player.isPlaying) { playing in if playing { preview.stop() } }
+            .onChange(of: scenePhase) { phase in if phase != .active { preview.stop() } }
+            .onChange(of: enabled) { _ in if preview.playing || preview.preparing { preview.stop() } }
+            .onChange(of: seconds) { _ in if preview.playing || preview.preparing { preview.stop() } }
+            .onChange(of: curve) { _ in if preview.playing || preview.preparing { preview.stop() } }
+            .onChange(of: outgoingCue) { _ in if preview.playing || preview.preparing { preview.stop() } }
+            .onChange(of: incomingCue) { _ in if preview.playing || preview.preparing { preview.stop() } }
             .onAppear {
                 currentID = player.currentSong?.id
                 nextID = player.nextSong?.id

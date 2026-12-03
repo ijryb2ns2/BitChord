@@ -17,6 +17,7 @@
 		A100000000000000000000027 /* AppleMotionArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000018 /* AppleMotionArtwork.swift */; };
 		A100000000000000000000028 /* AddonClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000019 /* AddonClient.swift */; };
 		A100000000000000000000029 /* OfflineStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001A /* OfflineStore.swift */; };
+		A10000000000000000000002A /* TransitionPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001B /* TransitionPreview.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,6 +33,7 @@
 		A100000000000000000000018 /* AppleMotionArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMotionArtwork.swift; sourceTree = "<group>"; };
 		A100000000000000000000019 /* AddonClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddonClient.swift; sourceTree = "<group>"; };
 		A10000000000000000000001A /* OfflineStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000001B /* TransitionPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionPreview.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -65,6 +67,7 @@
 				A100000000000000000000018 /* AppleMotionArtwork.swift */,
 				A100000000000000000000019 /* AddonClient.swift */,
 				A10000000000000000000001A /* OfflineStore.swift */,
+				A10000000000000000000001B /* TransitionPreview.swift */,
 				A100000000000000000000015 /* Assets.xcassets */,
 				A100000000000000000000016 /* Info.plist */,
 			);
@@ -157,6 +160,7 @@
 				A100000000000000000000027 /* AppleMotionArtwork.swift in Sources */,
 				A100000000000000000000028 /* AddonClient.swift in Sources */,
 				A100000000000000000000029 /* OfflineStore.swift in Sources */,
+				A10000000000000000000002A /* TransitionPreview.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
