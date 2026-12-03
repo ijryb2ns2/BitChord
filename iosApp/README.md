@@ -283,3 +283,16 @@ session-only. This is not feature parity with Android Settings: sign-in,
 downloads, source management and many other settings are still absent. The
 settings screen and its bindings need compilation and testing on iPhone/iPad,
 including rotations, Split View and accessibility text sizes.
+
+## Device-only recent playback
+
+Library → 最近播放 shows up to 100 distinct songs, ordered by most recent
+recorded playback; tap a row to play it, swipe to remove it, or clear all after
+confirmation. A track is recorded when the active AVPlayer reports that it is
+playing. Repeated status notifications for the most recent track are ignored,
+so resuming or repeating the same most-recent track does not update its time.
+The Settings tab can disable new recording; existing entries remain until
+removed. The history is saved separately from favorites and playlists, is not a
+count of listening time or a YouTube Music synced history, and does not download
+songs. The migration, playback observation, privacy switch, and deletion need
+Xcode and device testing, including crossfades and buffering.

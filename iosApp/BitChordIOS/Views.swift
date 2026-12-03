@@ -4,7 +4,7 @@ import AVKit
 import UIKit
 
 struct ContentView: View {
-    @StateObject private var library = LocalLibrary()
+    @EnvironmentObject private var player: PlayerManager
 
     var body: some View {
         TabView {
@@ -21,7 +21,7 @@ struct ContentView: View {
             GlobalSettingsView()
                 .tabItem { Label("設定", systemImage: "gearshape") }
         }
-        .environmentObject(library)
+        .environmentObject(player.library)
     }
 }
 
@@ -29,6 +29,7 @@ struct ContentView: View {
 struct GlobalSettingsView: View {
     @EnvironmentObject private var player: PlayerManager
     @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
+    @AppStorage("history.recording.enabled") private var recordHistory = true
     @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
     @AppStorage("mix.enabled") private var defaultMixEnabled = false
     @AppStorage("mix.seconds") private var defaultMixSeconds = 6.0
@@ -124,6 +125,14 @@ struct GlobalSettingsView: View {
                     Text("外觀")
                 } footer: {
                     Text("僅控制 App 播放頁的動畫顯示；不控制 iOS 鎖屏動畫或 Apple Music 封面查找。")
+                }
+
+                Section {
+                    Toggle("記錄最近播放", isOn: $recordHistory)
+                } header: {
+                    Text("播放紀錄")
+                } footer: {
+                    Text("紀錄只儲存在本機，不會同步至 YouTube Music。關閉後不再新增，既有紀錄可在音樂庫中清除。")
                 }
 
                 Section {
@@ -248,6 +257,11 @@ struct LibraryView: View {
                     } label: {
                         Label("Favorites (\(library.favorites.count))", systemImage: "heart")
                     }
+                    NavigationLink {
+                        LocalHistoryView()
+                    } label: {
+                        Label("最近播放 (\(library.recent.count))", systemImage: "clock.arrow.circlepath")
+                    }
                 }
                 Section("Local playlists") {
                     if library.playlists.isEmpty {
@@ -285,6 +299,51 @@ struct LibraryView: View {
                 Button("Create") { library.createPlaylist(playlistName) }
                 Button("Cancel", role: .cancel) { }
             }
+        }
+    }
+}
+
+struct LocalHistoryView: View {
+    @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var player: PlayerManager
+    @AppStorage("history.recording.enabled") private var recordHistory = true
+    @State private var confirmClear = false
+
+    var body: some View {
+        List {
+            if let error = library.historyError { Text(error).foregroundStyle(.red) }
+            if !recordHistory { Text("目前已關閉播放紀錄。可在設定重新開啟。").foregroundStyle(.secondary) }
+            if library.recent.isEmpty { Text("尚無最近播放的歌曲。").foregroundStyle(.secondary) }
+            ForEach(library.recent) { entry in
+                HStack {
+                    Button {
+                        player.play(entry.song, in: library.recent.map { $0.song })
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            SongRow(song: entry.song)
+                            Text(entry.playedAt, style: .relative)
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }.buttonStyle(.plain)
+                    SongOptionsMenu(song: entry.song)
+                }
+            }
+            .onDelete { library.removeRecent(at: $0) }
+            Text("僅保存在此裝置，最多顯示 100 首不同歌曲；不代表已下載。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .navigationTitle("最近播放")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("清除") { confirmClear = true }
+                    .disabled(library.recent.isEmpty || !library.canEditHistory)
+            }
+        }
+        .confirmationDialog("清除所有本機播放紀錄？", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("清除紀錄", role: .destructive) { library.clearRecent() }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("不會刪除收藏或歌單。")
         }
     }
 }

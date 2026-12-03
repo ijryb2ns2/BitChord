@@ -20,6 +20,12 @@ struct LocalPlaylist: Identifiable, Codable {
     var songs: [Song]
 }
 
+struct RecentPlay: Codable, Identifiable {
+    let song: Song
+    let playedAt: Date
+    var id: String { song.id }
+}
+
 /// Device-only library; this is not the signed-in YouTube Music library.
 @MainActor
 final class LocalLibrary: ObservableObject {
@@ -28,25 +34,66 @@ final class LocalLibrary: ObservableObject {
         var playlists: [LocalPlaylist]
     }
     private let key = "localLibrary.v1"
+    private let historyKey = "localHistory.v1"
     private var storageReadable = true
+    private var historyReadable = true
     @Published private(set) var favorites: [Song] = []
     @Published private(set) var playlists: [LocalPlaylist] = []
     @Published private(set) var storageError: String?
+    @Published private(set) var recent: [RecentPlay] = []
+    @Published private(set) var historyError: String?
 
     init() {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return }
-        do {
-            let saved = try JSONDecoder().decode(Snapshot.self, from: data)
-            favorites = saved.favorites
-            playlists = saved.playlists
-        } catch {
-            // Do not overwrite data that a future version might be able to read.
-            storageReadable = false
-            storageError = "The local library could not be read; editing is disabled to protect its data."
+        if let data = UserDefaults.standard.data(forKey: key) {
+            do {
+                let saved = try JSONDecoder().decode(Snapshot.self, from: data)
+                favorites = saved.favorites
+                playlists = saved.playlists
+            } catch {
+                // Do not overwrite data that a future version might be able to read.
+                storageReadable = false
+                storageError = "The local library could not be read; editing is disabled to protect its data."
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: historyKey) {
+            do { recent = try JSONDecoder().decode([RecentPlay].self, from: data) }
+            catch {
+                historyReadable = false
+                historyError = "The local listening history could not be read; editing is disabled to protect it."
+            }
         }
     }
 
     var canEdit: Bool { storageReadable }
+    var canEditHistory: Bool { historyReadable }
+
+    func recordRecent(_ song: Song) {
+        guard historyReadable,
+              (UserDefaults.standard.object(forKey: "history.recording.enabled") as? Bool ?? true) else { return }
+        // Buffering and pause/resume can trigger repeated playing notifications.
+        guard recent.first?.song.id != song.id else { return }
+        recent.removeAll { $0.song.id == song.id }
+        recent.insert(RecentPlay(song: song, playedAt: Date()), at: 0)
+        if recent.count > 100 { recent.removeLast(recent.count - 100) }
+        saveHistory()
+    }
+
+    func removeRecent(at offsets: IndexSet) {
+        guard historyReadable else { return }
+        for offset in offsets.sorted(by: >) where recent.indices.contains(offset) { recent.remove(at: offset) }
+        saveHistory()
+    }
+
+    func clearRecent() {
+        guard historyReadable else { return }
+        recent.removeAll()
+        saveHistory()
+    }
+
+    private func saveHistory() {
+        do { UserDefaults.standard.set(try JSONEncoder().encode(recent), forKey: historyKey) }
+        catch { historyError = "Could not save listening history." }
+    }
     func isFavorite(_ song: Song) -> Bool { favorites.contains { $0.id == song.id } }
 
     func toggleFavorite(_ song: Song) {

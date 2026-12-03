@@ -72,6 +72,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var incomingCue: Double?
     @Published private(set) var mixCurve = FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
 
+    let library = LocalLibrary()
     private var player = AVPlayer()
     var videoPlayer: AVPlayer { player }
     private var videoSwitchGeneration = 0
@@ -80,6 +81,7 @@ final class PlayerManager: ObservableObject {
     private var standby = AVPlayer()
     private var observer: Any?
     private var endObserver: NSObjectProtocol?
+    private var playbackStatusObserver: NSKeyValueObservation?
     private var standbyStatus: NSKeyValueObservation?
     private var preparationTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
@@ -656,6 +658,14 @@ final class PlayerManager: ObservableObject {
     }
 
     private func installObservers() {
+        playbackStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] observed, _ in
+            Task { @MainActor [weak self, weak observed] in
+                guard let self, let observed, observed === self.player,
+                      observed.timeControlStatus == .playing, observed.currentItem != nil,
+                      let song = self.currentSong else { return }
+                self.library.recordRecent(song)
+            }
+        }
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.02, preferredTimescale: 600), queue: .main) { [weak self] time in
             Task { @MainActor [weak self] in self?.tick(time.seconds) }
         }
@@ -768,6 +778,7 @@ final class PlayerManager: ObservableObject {
         isSwitchingVideo = false
         isVideoMode = false
         videoMessage = nil
+        playbackStatusObserver = nil
         if let observer { player.removeTimeObserver(observer); self.observer = nil }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver); self.endObserver = nil }
         player.pause()
