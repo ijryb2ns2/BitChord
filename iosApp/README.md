@@ -60,3 +60,21 @@ width-limited layout rather than cropping its artwork. Test on iPad simulators
 and devices in portrait and landscape, including Split View, large Dynamic Type,
 and safe-area/navigation-bar insets. Future detail pages should use adaptive
 artwork sizing and verify that important content is not hidden or cropped.
+
+## GitHub Actions: unsigned IPA (no paid developer account)
+
+The **iOS unsigned IPA** workflow builds an iPhoneOS app without signing and
+packages it as `BitChord-unsigned.ipa`. Open GitHub → Actions → **iOS unsigned
+IPA** → **Run workflow**, select the branch containing the workflow, and run
+it. When successful, download **BitChord-unsigned-ipa** from the run's
+Artifacts section, then extract the downloaded ZIP to obtain the IPA.
+
+This IPA is **not installable directly**: it must be signed with an Apple ID
+using a compatible sideloading tool (such as AltStore or SideStore). Free
+Apple ID signing has limitations, including a typically seven-day expiry and
+periodic refresh. Consult the sideload tool's instructions; do not send your
+Apple ID password or signing credentials to this repository or in chat.
+GitHub Actions must be enabled for the repository and may incur usage charges
+or be unavailable when the account's macOS runner quota is exhausted. The
+first run must verify whether this experimental app compiles; this workflow
+does not guarantee functional playback or App Store distribution.
