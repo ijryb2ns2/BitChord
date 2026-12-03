@@ -433,7 +433,7 @@ final class PlayerManager: ObservableObject {
                         self.isVideoMode = oldVideoMode
                         self.addonMessage = "Addon playback failed; restored the previous stream."
                         self.player.replaceCurrentItem(with: oldItem)
-                        self.player.seek(to: position)
+                        self.player.seek(to: position, completionHandler: { _ in })
                         if self.isPlaying { self.resumeCurrentPlayer() }
                         self.prepareNext()
                     } else if newItem.status == .readyToPlay {
@@ -456,12 +456,12 @@ final class PlayerManager: ObservableObject {
                 self.isVideoMode = oldVideoMode
                 self.addonMessage = "Addon playback timed out; restored the previous stream."
                 self.player.replaceCurrentItem(with: oldItem)
-                self.player.seek(to: position)
+                self.player.seek(to: position, completionHandler: { _ in })
                 if self.isPlaying { self.resumeCurrentPlayer() }
                 self.prepareNext()
             }
             isVideoMode = false
-            player.seek(to: position)
+            player.seek(to: position, completionHandler: { _ in })
             if isPlaying { resumeCurrentPlayer() }
         } catch {
             guard addonSwitchGeneration == token else { return }
