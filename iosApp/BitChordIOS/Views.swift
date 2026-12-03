@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import AVKit
 import UIKit
 
 struct ContentView: View {
@@ -118,6 +119,10 @@ struct NowPlayingView: View {
         VStack(spacing: 24) {
             if let song = player.currentSong {
                 ZStack {
+                    if player.isVideoMode {
+                        VideoPlayer(player: player.videoPlayer)
+                            .allowsHitTesting(false)
+                    } else {
                     AsyncImage(url: song.thumbnailURL) { image in
                         image.resizable().aspectRatio(contentMode: .fit)
                     } placeholder: {
@@ -126,6 +131,7 @@ struct NowPlayingView: View {
                     if let motionURL = player.motionArtworkURL {
                         MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
                             .allowsHitTesting(false)
+                    }
                     }
                 }
                 .frame(maxWidth: 320, maxHeight: 320)
@@ -167,6 +173,16 @@ struct NowPlayingView: View {
                     }
                 }
                 .font(.title)
+
+                Button { player.toggleVideoMode() } label: {
+                    Label(player.isSwitchingVideo ? "Switching…" : (player.isVideoMode ? "Switch to audio" : "Show video"),
+                          systemImage: player.isVideoMode ? "music.note" : "video")
+                }
+                .disabled(player.isLoading || player.isSwitchingVideo || player.isMixing)
+                if let message = player.videoMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
 
                 Button { showMixSettings = true } label: {
                     Label(player.isMixing ? "Mixing…" : "Edit transition", systemImage: "slider.horizontal.3")

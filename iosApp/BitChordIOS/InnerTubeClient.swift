@@ -4,6 +4,7 @@ enum InnerTubeError: Error, LocalizedError {
     case http(Int)
     case decoding(String)
     case noStream
+    case noVideoStream
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +14,8 @@ enum InnerTubeError: Error, LocalizedError {
             return "Could not parse YouTube Music response: \(detail)"
         case .noStream:
             return "No playable audio stream for this track."
+        case .noVideoStream:
+            return "No playable video stream is available for this item."
         }
     }
 }
@@ -54,7 +57,7 @@ final class InnerTubeClient {
 
     // MARK: - Player
 
-    func streamURL(videoId: String) async throws -> URL {
+    func streamURL(videoId: String, video: Bool = false) async throws -> URL {
         let body: [String: Any] = [
             "context": [
                 "client": [
@@ -77,12 +80,15 @@ final class InnerTubeClient {
         ]
         let json = try await post(path: "player", body: body)
         guard let streaming = json["streamingData"] as? [String: Any] else {
-            throw InnerTubeError.noStream
+            throw video ? InnerTubeError.noVideoStream : InnerTubeError.noStream
         }
         let adaptive = streaming["adaptiveFormats"] as? [[String: Any]] ?? []
         // AVPlayer supports AAC in MP4, but not YouTube's WebM/Opus streams.
         let audio = adaptive.filter { ($0["mimeType"] as? String ?? "").hasPrefix("audio/mp4") }
-        let candidates = audio.isEmpty ? (streaming["formats"] as? [[String: Any]] ?? []).filter { ($0["mimeType"] as? String ?? "").hasPrefix("video/mp4") } : audio
+        let combined = (streaming["formats"] as? [[String: Any]] ?? []).filter { ($0["mimeType"] as? String ?? "").hasPrefix("video/mp4") }
+        // Only progressive formats have both audio and video; adaptive video
+        // alone would be silent in AVPlayer.
+        let candidates = video ? combined : (audio.isEmpty ? combined : audio)
         let best = candidates
             .compactMap { format -> (Int, String)? in
                 guard let url = format["url"] as? String else { return nil }
@@ -91,7 +97,7 @@ final class InnerTubeClient {
             }
             .max(by: { $0.0 < $1.0 })
         guard let urlString = best?.1, let url = URL(string: urlString) else {
-            throw InnerTubeError.noStream
+            throw video ? InnerTubeError.noVideoStream : InnerTubeError.noStream
         }
         return url
     }

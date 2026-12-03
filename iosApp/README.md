@@ -140,3 +140,15 @@ than fading into silence. Timing uses periodic AVPlayer callbacks, not an
 AVAudioEngine sample clock, so it is not sample-accurate. On a macOS/Xcode host,
 run `iosApp/tests/run-beat-tests.sh` for synthetic estimator sanity checks;
 real-device tests remain necessary.
+
+## Experimental video playback
+
+Now Playing can switch between audio and a progressive MP4 video stream for
+**the same YouTube item**, if one is offered. It keeps the approximate playback
+position; the existing cover animation returns in audio mode. Switching does
+not yet find a separate official music-video version as Android does, and there
+is no alignment for differing video/audio edits. Some streams require
+ciphering, tokens or formats not supported here; a video can be unavailable or
+fail after loading. Playback and switching have not yet been built or tested on
+an iOS device. The queue advances using audio mode. Apple lock-screen artwork
+and waveform settings remain independent of this feature.

@@ -37,6 +37,9 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var isMixing = false
     @Published private(set) var motionArtworkURL: URL?
+    @Published private(set) var isVideoMode = false
+    @Published private(set) var isSwitchingVideo = false
+    @Published private(set) var videoMessage: String?
     @Published private(set) var mixEnabled = UserDefaults.standard.bool(forKey: "mix.enabled")
     @Published private(set) var mixSeconds: Double = {
         let saved = UserDefaults.standard.double(forKey: "mix.seconds")
@@ -49,6 +52,8 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var mixCurve = FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
 
     private var player = AVPlayer()
+    var videoPlayer: AVPlayer { player }
+    private var videoSwitchGeneration = 0
     private var standby = AVPlayer()
     private var observer: Any?
     private var endObserver: NSObjectProtocol?
@@ -162,6 +167,54 @@ final class PlayerManager: ObservableObject {
         prepareNext()
     }
 
+    // Switch streams for the same YouTube item only. Resolving a separate
+    // music-video version needs Android's matching logic and is not yet ported.
+    func toggleVideoMode() {
+        guard let song = currentSong, player.currentItem != nil, !isLoading,
+              !isSwitchingVideo, !isMixing else { return }
+        let targetVideo = !isVideoMode
+        videoSwitchGeneration += 1
+        let token = videoSwitchGeneration
+        isSwitchingVideo = true
+        videoMessage = nil
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let url = try await self.client.streamURL(videoId: song.id, video: targetVideo)
+                let asset = AVURLAsset(url: url)
+                guard try await asset.load(.isPlayable) else { throw InnerTubeError.noStream }
+                if targetVideo {
+                    let tracks = try await asset.loadTracks(withMediaType: .video)
+                    guard !tracks.isEmpty else { throw InnerTubeError.noVideoStream }
+                }
+                guard self.videoSwitchGeneration == token, self.currentSong?.id == song.id,
+                      !self.isMixing else { return }
+                let position = self.player.currentTime()
+                let wasPlaying = self.isPlaying
+                self.cancelMix()
+                self.player.pause()
+                self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+                self.isVideoMode = targetVideo
+                self.isSwitchingVideo = false
+                self.player.seek(to: position, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.videoSwitchGeneration == token,
+                              self.currentSong?.id == song.id else { return }
+                        if wasPlaying && self.isPlaying { self.player.play() }
+                        self.prepareNext()
+                        self.updateNowPlaying()
+                    }
+                }
+            } catch {
+                guard self.videoSwitchGeneration == token else { return }
+                self.isSwitchingVideo = false
+                self.videoMessage = targetVideo
+                    ? "Video unavailable for this item. A separate music-video version is not yet supported."
+                    : error.localizedDescription
+            }
+        }
+    }
+
     private func cancelMix() {
         preparationTask?.cancel()
         preparationTask = nil
@@ -182,6 +235,10 @@ final class PlayerManager: ObservableObject {
 
     private func loadCurrent() {
         guard let song = currentSong else { return }
+        videoSwitchGeneration += 1
+        isSwitchingVideo = false
+        isVideoMode = false
+        videoMessage = nil
         cancelMix()
         refreshPairSettings()
         loadGeneration += 1
@@ -329,7 +386,7 @@ final class PlayerManager: ObservableObject {
             standbyReady = false
             beatSyncStatus = "Beat missed — normal playback"
         }
-        if !isMixing, mixEnabled, standbyReady, nextSong != nil,
+        if !isMixing, !isSwitchingVideo, mixEnabled, standbyReady, nextSong != nil,
            seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)
@@ -384,6 +441,10 @@ final class PlayerManager: ObservableObject {
 
     private func finishMix() {
         guard isMixing, nextSong != nil else { return }
+        videoSwitchGeneration += 1
+        isSwitchingVideo = false
+        isVideoMode = false
+        videoMessage = nil
         if let observer { player.removeTimeObserver(observer); self.observer = nil }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver); self.endObserver = nil }
         player.pause()
