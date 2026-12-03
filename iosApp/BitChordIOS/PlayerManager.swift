@@ -134,6 +134,15 @@ final class PlayerManager: ObservableObject {
         beatSyncEnabled = saved?.beatSync ?? false
     }
 
+    /// Re-evaluate the active pair after global defaults are edited. Explicit
+    /// pair settings continue to take precedence over these defaults.
+    func refreshMixDefaults() {
+        guard !isSwitchingVideo, !isAddonSwitching else { return }
+        cancelMix()
+        refreshPairSettings()
+        prepareNext()
+    }
+
     func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, outgoingCue: Double?, incomingCue: Double?, beatSync: Bool, currentID: String, nextID: String) {
         // The queue can change while the editor is open. Never apply edits to a different pair.
         guard currentSong?.id == currentID, nextSong?.id == nextID, seconds.isFinite else { return }
@@ -268,12 +277,16 @@ final class PlayerManager: ObservableObject {
     }
 
     func cycleRepeatMode() {
-        guard !isSwitchingVideo, !isAddonSwitching else { return }
         switch repeatMode {
-        case .off: repeatMode = .all
-        case .all: repeatMode = .one
-        case .one: repeatMode = .off
+        case .off: setRepeatMode(.all)
+        case .all: setRepeatMode(.one)
+        case .one: setRepeatMode(.off)
         }
+    }
+
+    func setRepeatMode(_ mode: RepeatMode) {
+        guard !isSwitchingVideo, !isAddonSwitching, mode != repeatMode else { return }
+        repeatMode = mode
         UserDefaults.standard.set(repeatMode.rawValue, forKey: "playback.repeat")
         cancelMix()
         prepareNext()

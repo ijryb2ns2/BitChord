@@ -18,8 +18,132 @@ struct ContentView: View {
                 .tabItem {
                     Label("Now Playing", systemImage: "play.circle")
                 }
+            GlobalSettingsView()
+                .tabItem { Label("設定", systemImage: "gearshape") }
         }
         .environmentObject(library)
+    }
+}
+
+/// Only controls backed by currently implemented features belong here.
+struct GlobalSettingsView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
+    @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
+    @AppStorage("mix.enabled") private var defaultMixEnabled = false
+    @AppStorage("mix.seconds") private var defaultMixSeconds = 6.0
+    @AppStorage("mix.curve") private var defaultMixCurve = "smooth"
+    @State private var showSleepTimer = false
+
+    private let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    private var switching: Bool { player.isSwitchingVideo || player.isAddonSwitching }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("播放速度", selection: Binding(
+                        get: { player.playbackSpeed },
+                        set: { player.setPlaybackSpeed($0) }
+                    )) {
+                        ForEach(speeds, id: \.self) { speed in
+                            Text(String(format: "%g×", speed)).tag(speed)
+                        }
+                    }.disabled(switching)
+                    Picker("變速時的音高", selection: Binding(
+                        get: { player.pitchFollowsSpeed },
+                        set: { player.setPitchFollowsSpeed($0) }
+                    )) {
+                        Text("盡量保持音高").tag(false)
+                        Text("音高隨速度變化").tag(true)
+                    }.disabled(switching)
+                    Picker("重複播放", selection: Binding(
+                        get: { player.repeatMode },
+                        set: { player.setRepeatMode($0) }
+                    )) {
+                        Text("關閉").tag(PlayerManager.RepeatMode.off)
+                        Text("重複佇列").tag(PlayerManager.RepeatMode.all)
+                        Text("重複單曲").tag(PlayerManager.RepeatMode.one)
+                    }.disabled(switching)
+                    Button { showSleepTimer = true } label: {
+                        HStack {
+                            Text("睡眠定時器")
+                            Spacer()
+                            if player.sleepAfterCurrentTrack { Text("本曲結束").foregroundStyle(.secondary) }
+                            else if player.sleepDeadline != nil { Text("已開啟").foregroundStyle(.secondary) }
+                            else { Text("關閉").foregroundStyle(.secondary) }
+                        }
+                    }
+                    .sheet(isPresented: $showSleepTimer) { SleepTimerView() }
+                } header: {
+                    Text("播放")
+                } footer: {
+                    Text("播放速度和音高模式只在本次執行期間保留。非 1× 時會暫停自動轉場；重複模式會保存。")
+                }
+
+                Section {
+                    Toggle("預設啟用淡入淡出", isOn: Binding(
+                        get: { defaultMixEnabled },
+                        set: { defaultMixEnabled = $0; player.refreshMixDefaults() }
+                    )).disabled(switching)
+                    HStack {
+                        Text("預設轉場時間")
+                        Spacer()
+                        Text("\(Int(defaultMixSeconds.isFinite ? min(12, max(2, defaultMixSeconds)) : 6)) 秒")
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: Binding(
+                        get: { defaultMixSeconds.isFinite ? min(12, max(2, defaultMixSeconds)) : 6 },
+                        set: { defaultMixSeconds = $0; player.refreshMixDefaults() }
+                    ), in: 2...12, step: 1)
+                    .disabled(switching || !defaultMixEnabled)
+                    Picker("預設音量曲線", selection: Binding(
+                        get: { defaultMixCurve == "linear" ? "linear" : "smooth" },
+                        set: { defaultMixCurve = $0; player.refreshMixDefaults() }
+                    )) {
+                        Text("平滑").tag("smooth")
+                        Text("線性").tag("linear")
+                    }.disabled(switching || !defaultMixEnabled)
+                } header: {
+                    Text("轉場預設值")
+                } footer: {
+                    Text("只影響沒有儲存個別設定的歌曲組合；波形接點與 BPM 同步仍在播放頁的 Edit transition 設定。")
+                }
+
+                Section {
+                    Toggle("自動翻譯成繁體中文", isOn: $translateLyrics)
+                } header: {
+                    Text("歌詞")
+                } footer: {
+                    Text("開啟歌詞時向 LRCLIB 查詢。啟用翻譯會把歌詞文字傳送至 Google 的非官方翻譯服務；結果和可用性不保證。")
+                }
+
+                Section {
+                    Toggle("播放頁動態封面", isOn: $foregroundMotion)
+                } header: {
+                    Text("外觀")
+                } footer: {
+                    Text("僅控制 App 播放頁的動畫顯示；不控制 iOS 鎖屏動畫或 Apple Music 封面查找。")
+                }
+
+                Section {
+                    LabeledContent("音樂庫", value: "僅保存在此裝置")
+                    LabeledContent("Addon 來源", value: "從播放頁手動連接")
+                } header: {
+                    Text("資料與來源")
+                } footer: {
+                    Text("本機歌單尚未同步至 YouTube Music。Addon 網址不會儲存，僅使用可信任的伺服器。")
+                }
+
+                Section {
+                    Text("iOS 版本仍在開發中。登入、下載和 Android 的完整設定尚未移植；此頁只顯示目前可用的控制。")
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("關於此版本")
+                }
+            }
+            .navigationTitle("設定")
+        }
     }
 }
 
@@ -470,6 +594,7 @@ struct NowPlayingView: View {
     @State private var showSleepTimer = false
     @State private var showAddon = false
     @State private var artworkVisible = false
+    @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
     @Environment(\.scenePhase) private var scenePhase
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -532,7 +657,7 @@ struct NowPlayingView: View {
                 } placeholder: {
                     Color.gray.opacity(0.3)
                 }
-                if let motionURL = player.motionArtworkURL {
+                if foregroundMotion, let motionURL = player.motionArtworkURL {
                     MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
                         .allowsHitTesting(false)
                 }
@@ -1156,7 +1281,7 @@ private struct LyricsView: View {
     @State private var lines: [TimedLyric] = []
     @State private var loading = false
     @State private var message: String?
-    @State private var translationEnabled = true
+    @AppStorage("lyrics.translation.enabled") private var translationEnabled = true
     @State private var translationRevision = 0
     @State private var lyricsRevision = 0
     @State private var translationCache: [String: String] = [:]
@@ -1252,7 +1377,6 @@ private struct LyricsView: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(translationEnabled ? "翻譯：開" : "翻譯：關") {
                         translationEnabled.toggle()
-                        translationRevision += 1
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -1284,6 +1408,7 @@ private struct LyricsView: View {
                 }
                 loading = false
             }
+            .onChange(of: translationEnabled) { _ in translationRevision += 1 }
             .task(id: translationRevision) {
                 translating = false
                 translationMessage = nil

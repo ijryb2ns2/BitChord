@@ -270,3 +270,16 @@ not independent pitch control: at 1× the varispeed mode does not transpose the
 song. The setting lasts for the current app session. Pitch preservation is an
 attempt and can introduce artifacts; AVPlayer support and switching while
 playing, plus video and addon streams, require device testing.
+
+## Global Settings tab
+
+The Settings tab exposes the implemented repeat mode, session playback speed
+and pitch behavior, sleep timer, global crossfade defaults, Traditional Chinese
+lyrics translation, and foreground motion artwork display. Song-pair settings
+in Edit transition override the global crossfade defaults. Translation and the
+foreground-artwork display switch persist; the artwork switch does not disable
+Apple lookup or iOS lock-screen animated artwork. Speed and pitch mode are
+session-only. This is not feature parity with Android Settings: sign-in,
+downloads, source management and many other settings are still absent. The
+settings screen and its bindings need compilation and testing on iPhone/iPad,
+including rotations, Split View and accessibility text sizes.
