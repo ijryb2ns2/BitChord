@@ -259,3 +259,12 @@ track changes. AutoMix/crossfade preparation is paused at speeds other than 1×;
 returning to 1× re-enables the existing transition settings. Supported rates and
 pitch behavior depend on the stream and AVPlayer. Lock-screen rate display,
 video, background playback, addon streams and transitions need device testing.
+
+### Pitch behavior
+
+Now Playing offers pitch-preserving speed changes or varispeed, where slowing
+down lowers the pitch and speeding up raises it like a record player. This is
+not independent pitch control: at 1× the varispeed mode does not transpose the
+song. The setting lasts for the current app session. Pitch preservation is an
+attempt and can introduce artifacts; AVPlayer support and switching while
+playing, plus video and addon streams, require device testing.

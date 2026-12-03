@@ -44,6 +44,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var currentIndex = -1
     @Published private(set) var isPlaying = false
     @Published private(set) var playbackSpeed: Float = 1
+    @Published private(set) var pitchFollowsSpeed = false
     @Published private(set) var repeatMode = RepeatMode(rawValue: UserDefaults.standard.string(forKey: "playback.repeat") ?? "") ?? .off
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -289,7 +290,20 @@ final class PlayerManager: ObservableObject {
         updateNowPlaying()
     }
 
+    func setPitchFollowsSpeed(_ enabled: Bool) {
+        guard !isSwitchingVideo, !isAddonSwitching else { return }
+        pitchFollowsSpeed = enabled
+        applyPitchMode(to: player.currentItem)
+    }
+
+    private func applyPitchMode(to item: AVPlayerItem?) {
+        // Varispeed changes pitch with speed, like a record player. Time-domain
+        // processing attempts to preserve pitch; neither is a separate pitch shifter.
+        item?.audioTimePitchAlgorithm = pitchFollowsSpeed ? .varispeed : .timeDomain
+    }
+
     private func resumeCurrentPlayer() {
+        applyPitchMode(to: player.currentItem)
         player.play()
         player.rate = playbackSpeed
     }
@@ -748,6 +762,7 @@ final class PlayerManager: ObservableObject {
         let oldPlayer = player
         player = standby
         standby = oldPlayer
+        applyPitchMode(to: player.currentItem)
         player.volume = 1
         if isPlaying { player.rate = 1 }
         standby.volume = 1

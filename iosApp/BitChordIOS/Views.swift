@@ -546,6 +546,23 @@ struct NowPlayingView: View {
                     Label(String(format: "Speed %g×", player.playbackSpeed), systemImage: "speedometer")
                 }
                 .disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                Menu {
+                    Button { player.setPitchFollowsSpeed(false) } label: {
+                        if !player.pitchFollowsSpeed { Label("Preserve pitch", systemImage: "checkmark") }
+                        else { Text("Preserve pitch") }
+                    }
+                    Button { player.setPitchFollowsSpeed(true) } label: {
+                        if player.pitchFollowsSpeed { Label("Pitch follows speed", systemImage: "checkmark") }
+                        else { Text("Pitch follows speed") }
+                    }
+                } label: {
+                    Label(player.pitchFollowsSpeed ? "Pitch follows speed" : "Preserve pitch", systemImage: "waveform")
+                }
+                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                if player.pitchFollowsSpeed {
+                    Text("Slower playback lowers pitch; faster playback raises it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if player.playbackSpeed != 1 {
                     Text("Automatic transitions are paused at this speed.")
                         .font(.caption).foregroundStyle(.secondary)
