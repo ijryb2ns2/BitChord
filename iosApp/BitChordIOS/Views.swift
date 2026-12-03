@@ -472,30 +472,78 @@ struct NowPlayingView: View {
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
-    var body: some View {
-        ScrollView {
-        VStack(spacing: 24) {
-            if let song = player.currentSong {
-                ZStack {
-                    if player.isVideoMode {
-                        VideoPlayer(player: player.videoPlayer)
-                            .allowsHitTesting(false)
-                    } else {
-                    AsyncImage(url: song.thumbnailURL) { image in
-                        image.resizable().aspectRatio(contentMode: .fit)
-                    } placeholder: {
-                        Color.gray.opacity(0.3)
-                    }
-                    if let motionURL = player.motionArtworkURL {
-                        MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
-                            .allowsHitTesting(false)
-                    }
-                    }
-                }
-                .frame(maxWidth: 320, maxHeight: 320)
-                .aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    var body: some View {
+        GeometryReader { geometry in
+            let widePad = UIDevice.current.userInterfaceIdiom == .pad && geometry.size.width >= 850 && !dynamicTypeSize.isAccessibilitySize
+            let artworkSize = widePad
+                ? max(1, min(min(geometry.size.width * 0.43, geometry.size.height * 0.72), 600))
+                : max(1, min(min(geometry.size.width - 48, geometry.size.height * 0.48), UIDevice.current.userInterfaceIdiom == .pad ? 520 : 320))
+            ZStack {
+                LinearGradient(colors: [Color.accentColor.opacity(0.16), Color(uiColor: .systemBackground), Color(uiColor: .secondarySystemBackground)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+                ScrollView {
+                    Group {
+                        if let song = player.currentSong {
+                            if widePad {
+                                HStack(alignment: .center, spacing: 48) {
+                                    artwork(song: song, size: artworkSize)
+                                    controls(song: song)
+                                        .frame(maxWidth: 580)
+                                }
+                                .frame(maxWidth: .infinity)
+                            } else {
+                                VStack(spacing: 24) {
+                                    artwork(song: song, size: artworkSize)
+                                    controls(song: song)
+                                        .frame(maxWidth: 600)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            Text("Nothing playing yet. Search for a song to start.")
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(widePad ? 32 : 24)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
+                }
+            }
+        }
+        .navigationTitle("Now Playing")
+        .onAppear { artworkVisible = true; player.checkSleepTimer() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { player.checkSleepTimer() }
+        }
+        .onDisappear { artworkVisible = false }
+    }
+
+    private func artwork(song: Song, size: CGFloat) -> some View {
+        ZStack {
+            if player.isVideoMode {
+                VideoPlayer(player: player.videoPlayer)
+                    .allowsHitTesting(false)
+            } else {
+                AsyncImage(url: song.thumbnailURL) { image in
+                    image.resizable().aspectRatio(contentMode: .fit)
+                } placeholder: {
+                    Color.gray.opacity(0.3)
+                }
+                if let motionURL = player.motionArtworkURL {
+                    MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func controls(song: Song) -> some View {
+        VStack(spacing: 24) {
                 VStack(spacing: 4) {
                     Text(song.title)
                         .font(.title2)
@@ -579,7 +627,7 @@ struct NowPlayingView: View {
                     Label(player.isSwitchingVideo ? "Switching…" : (player.isVideoMode ? "Switch to audio" : "Show video"),
                           systemImage: player.isVideoMode ? "music.note" : "video")
                 }
-                .disabled(player.isLoading || player.isSwitchingVideo || player.isMixing)
+                .disabled(player.isLoading || player.isSwitchingVideo || player.isMixing || player.isAddonSwitching)
                 if let message = player.videoMessage {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -628,23 +676,8 @@ struct NowPlayingView: View {
                         .foregroundStyle(.red)
                         .multilineTextAlignment(.center)
                 }
-            } else {
-                Text("Nothing playing yet. Search for a song to start.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
         }
-        .frame(maxWidth: 600)
-        .padding()
         .frame(maxWidth: .infinity)
-        }
-        .navigationTitle("Now Playing")
-        .onAppear { artworkVisible = true; player.checkSleepTimer() }
-        .onChange(of: scenePhase) { phase in
-            if phase == .active { player.checkSleepTimer() }
-        }
-        .onDisappear { artworkVisible = false }
-
     }
 }
 

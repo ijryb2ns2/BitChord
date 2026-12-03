@@ -59,11 +59,13 @@ sample-accurate, especially while buffering.
 
 The prototype has search, a local library and now-playing screens; YouTube Music
 playlist, album and artist detail pages do not exist yet, so their artwork and navigation layout
-cannot be verified. Now Playing uses aspect-fit artwork and a scrollable,
-width-limited layout rather than cropping its artwork. Test on iPad simulators
-and devices in portrait and landscape, including Split View, large Dynamic Type,
-and safe-area/navigation-bar insets. Future detail pages should use adaptive
-artwork sizing and verify that important content is not hidden or cropped.
+cannot be verified. Now Playing fills the available app window with an adaptive
+background and larger artwork. Wide iPad windows use side-by-side artwork and
+controls; narrow windows and accessibility text sizes use a scrollable vertical
+layout. The tab bar and system controls remain available; this does not force
+full-screen-only mode or disable Split View. Test on iPad simulators and devices
+in portrait and landscape, including Split View, large Dynamic Type, artwork,
+video, sheets and safe-area insets. No iPad layout has yet been built or device-tested.
 
 ## GitHub Actions: unsigned IPA (no paid developer account)
 
