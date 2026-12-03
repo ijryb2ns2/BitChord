@@ -73,6 +73,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var mixCurve = FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
 
     let library = LocalLibrary()
+    let offline = OfflineStore()
     private var player = AVPlayer()
     var videoPlayer: AVPlayer { player }
     private var videoSwitchGeneration = 0
@@ -536,6 +537,11 @@ final class PlayerManager: ObservableObject {
         generation += 1
     }
 
+    func audioURL(for song: Song) async throws -> URL {
+        if let local = offline.localURL(for: song) { return local }
+        return try await client.streamURL(videoId: song.id)
+    }
+
     private func loadCurrent() {
         guard let song = currentSong else { return }
         videoSwitchGeneration += 1
@@ -563,7 +569,7 @@ final class PlayerManager: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let url = try await self.client.streamURL(videoId: song.id)
+                let url = try await self.audioURL(for: song)
                 guard self.loadGeneration == token else { return }
                 self.player.replaceCurrentItem(with: AVPlayerItem(url: url))
                 self.isLoading = false
@@ -595,7 +601,7 @@ final class PlayerManager: ObservableObject {
         preparationTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let url = try await self.client.streamURL(videoId: song.id)
+                let url = try await self.audioURL(for: song)
                 guard self.generation == token, !Task.isCancelled else { return }
                 // Manual cue points take precedence over automatic alignment.
                 if self.beatSyncEnabled, self.outgoingCue == nil, self.incomingCue == nil,

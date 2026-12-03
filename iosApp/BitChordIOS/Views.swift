@@ -23,6 +23,7 @@ struct ContentView: View {
                 .tabItem { Label("設定", systemImage: "gearshape") }
         }
         .environmentObject(player.library)
+        .environmentObject(player.offline)
     }
 }
 
@@ -311,6 +312,7 @@ struct SongOptionsMenu: View {
     let song: Song
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var offline: OfflineStore
 
     var body: some View {
         Menu {
@@ -320,6 +322,13 @@ struct SongOptionsMenu: View {
             Button { player.enqueue(song, playNext: false) } label: {
                 Label("Add to queue", systemImage: "text.badge.plus")
             }.disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+            if offline.localURL(for: song) == nil {
+                Button { offline.download(song) } label: {
+                    Label("下載供離線播放", systemImage: "arrow.down.circle")
+                }.disabled(offline.activeSong != nil)
+            } else {
+                Label("已下載", systemImage: "checkmark.circle")
+            }
             Button { library.toggleFavorite(song) } label: {
                 Label(library.isFavorite(song) ? "Remove from favorites" : "Add to favorites",
                       systemImage: library.isFavorite(song) ? "heart.slash" : "heart")
@@ -341,6 +350,7 @@ struct SongOptionsMenu: View {
 
 struct LibraryView: View {
     @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var offline: OfflineStore
     @State private var creatingPlaylist = false
     @State private var playlistName = ""
 
@@ -360,6 +370,11 @@ struct LibraryView: View {
                         LocalHistoryView()
                     } label: {
                         Label("最近播放 (\(library.recent.count))", systemImage: "clock.arrow.circlepath")
+                    }
+                    NavigationLink {
+                        OfflineLibraryView()
+                    } label: {
+                        Label("已下載 (\(offline.tracks.count))", systemImage: "arrow.down.circle")
                     }
                 }
                 Section("Local playlists") {
@@ -399,6 +414,63 @@ struct LibraryView: View {
                 Button("Cancel", role: .cancel) { }
             }
         }
+    }
+}
+
+struct OfflineLibraryView: View {
+    @EnvironmentObject private var offline: OfflineStore
+    @EnvironmentObject private var player: PlayerManager
+    @State private var pendingRemoval: OfflineTrack?
+
+    var body: some View {
+        List {
+            if let song = offline.activeSong {
+                Section("正在下載") {
+                    Text(song.title)
+                    if offline.expectedBytes > 0 {
+                        ProgressView(value: Double(offline.bytesWritten), total: Double(offline.expectedBytes))
+                    } else { ProgressView() }
+                    Text(ByteCountFormatter.string(fromByteCount: offline.bytesWritten, countStyle: .file))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("取消下載", role: .cancel) { offline.cancel() }
+                }
+            }
+            if let message = offline.message { Text(message).font(.caption).foregroundStyle(.secondary) }
+            Section("離線歌曲") {
+                if offline.tracks.isEmpty { Text("尚未下載歌曲。").foregroundStyle(.secondary) }
+                ForEach(offline.tracks) { entry in
+                    HStack {
+                        Button {
+                            player.play(entry.song, in: offline.tracks.map { $0.song })
+                        } label: {
+                            VStack(alignment: .leading) {
+                                SongRow(song: entry.song)
+                                Text(offline.localURL(for: entry.song) == nil ? "檔案不存在，播放會嘗試連線" : ByteCountFormatter.string(fromByteCount: entry.bytes, countStyle: .file))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.buttonStyle(.plain)
+                        Button(role: .destructive) { pendingRemoval = entry } label: {
+                            Image(systemName: "trash")
+                        }.accessibilityLabel("刪除 \(entry.song.title) 的下載")
+                    }
+                }
+            }
+            Section {
+                Text("僅儲存在這台裝置，備份不包含音檔。下載需網路並可能消耗行動數據；受保護或不支援的串流無法下載。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("已下載")
+        .confirmationDialog("移除下載？", isPresented: Binding(
+            get: { pendingRemoval != nil },
+            set: { if !$0 { pendingRemoval = nil } }
+        ), titleVisibility: .visible) {
+            Button("移除本機檔案", role: .destructive) {
+                if let entry = pendingRemoval { offline.remove(entry) }
+                pendingRemoval = nil
+            }
+            Button("取消", role: .cancel) { pendingRemoval = nil }
+        } message: { Text("不會刪除收藏或歌單。") }
     }
 }
 
@@ -1189,6 +1261,7 @@ struct TransitionCurveDiagram: View {
 
 /// Waveform extraction may fail for protected or non-seekable streams.
 struct WaveformPreview: View {
+    @EnvironmentObject private var player: PlayerManager
     let song: Song?
     let tail: Bool
     let color: Color
@@ -1259,7 +1332,7 @@ struct WaveformPreview: View {
             guard let song else { loading = false; return }
             loading = true
             do {
-                let url = try await InnerTubeClient.shared.streamURL(videoId: song.id)
+                let url = try await player.audioURL(for: song)
                 let values = try await WaveformAnalyzer.analyze(url: url, tail: tail)
                 try Task.checkCancellation()
                 peaks = values

@@ -2,8 +2,10 @@
 
 This is an independent SwiftUI prototype, not a port of the full Android app.
 It includes a guest YouTube Music search screen, an experimental stream resolver,
-and basic AVPlayer controls. Sign-in, synced YouTube Music library, downloads, lyrics, Android AutoMix, USB
-bit-perfect output and the Android playback stack are not ported. Basic automatic queue advancement is experimental.
+and basic AVPlayer controls. Sign-in, synced YouTube Music library, the full Android lyrics and download
+systems, Android AutoMix, USB bit-perfect output and the Android playback stack
+are not ported. Basic experimental lyrics and foreground offline downloads are
+implemented independently. Basic automatic queue advancement is experimental.
 
 **Status:** neither the Xcode build nor the app has been tested on macOS or an
 actual iPhone. The unofficial Innertube API may change or require credentials,
@@ -324,3 +326,28 @@ AutoMix pairs, or Android backups. Imports are capped at 5 MB, require
 confirmation, validate the schema, and replace these three local datasets;
 export a backup first. File-provider reading, validation, restoration and the
 search/queue UI have not been compiled or device-tested.
+
+
+## Experimental foreground offline downloads
+
+Use a song's options menu → 下載供離線播放, then open Library → 已下載 to see
+progress, cancel, play or remove it. The app attempts to download a directly
+resolvable HTTPS MP4 stream for a YouTube item and validates that the saved
+file has a playable audio track before registering it. Audio-only is preferred,
+but a combined audio/video stream may be selected as a fallback. Playback and
+waveform analysis prefer the saved file when present; if the file is missing,
+they try the network. If a saved file becomes corrupt, remove the download to
+retry online. Deleting a file currently in use may interrupt playback.
+
+Downloads run one at a time in a **foreground** URLSession; iOS suspension,
+force-quit, network failure, proof tokens, encrypted/ciphered streams, HLS,
+expiring URLs, unsupported codecs or source restrictions can prevent or
+interrupt them. Progress aborts transfers exceeding 200 MB, although temporary
+files may briefly exceed the limit; downloads use storage and possibly mobile
+data. Files are stored in Application Support, excluded from iCloud backup,
+and removed when the app is uninstalled. JSON library backups do not include
+audio. Users are responsible for the service's terms and their rights to save
+content. No automatic retry, background download, quality picker, addon
+download, metadata embedding or DRM support is implemented. This feature has
+not been compiled or tested on an iPhone/iPad; do not rely on it for offline
+travel until it has been tested in airplane mode.
