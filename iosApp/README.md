@@ -45,8 +45,9 @@ volume crossfade and choose a linear or equal-power curve. Pair settings persist
 on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
-Android AutoMix or the pictured waveform editor: it has no BPM/key detection,
-beat alignment, EQ, effects or audio preview. Waveform markers can select the
+Android AutoMix or the pictured waveform editor: it has no key detection, EQ,
+effects or audio preview. Experimental BPM sync estimates beats from short
+audio segments and may fall back to an ordinary fade. Waveform markers can select the
 current fade start and next song start within the displayed segments. The editor
 attempts to decode and display short waveform segments; protected or unsupported
 remote streams may show an unavailable message. Pair settings are
@@ -96,3 +97,15 @@ the current and next track. The diagram is not a waveform, and changes are saved
 Cue-point markers require successfully decoded waveforms. Playback seeks the next
 stream before transitioning; an unsupported or failed seek falls back to normal
 advancement. Cue timing, remote stream access and transitions need device testing.
+
+## Experimental BPM synchronization
+
+Enable **Automatic BPM sync** for the current track pair and save. It estimates
+rhythm from short audio segments, seeks to an estimated incoming beat, and uses
+at most 8% speed adjustment during the fade. Manually selected cue points take
+precedence and disable automatic sync for that pair. If analysis is unavailable,
+confidence is low, tempos differ too much, or seeking fails, it falls back to a
+normal transition. This approximate method is not Android AutoMix, can identify
+half/double tempo incorrectly, and is not sample-accurate. Playback returns to
+normal speed after the fade. The feature requires Xcode and real-device tests,
+including buffering, interruptions, and streams that cannot be decoded.

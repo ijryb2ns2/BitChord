@@ -198,6 +198,7 @@ struct TransitionSettingsView: View {
     @State private var nextID: String?
     @State private var outgoingCue: Double?
     @State private var incomingCue: Double?
+    @State private var beatSync = false
 
     var body: some View {
         NavigationStack {
@@ -245,6 +246,13 @@ struct TransitionSettingsView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Automatic BPM sync (experimental)", isOn: $beatSync)
+                            .disabled(!enabled)
+                        Text("Estimates beats from short audio segments and slightly changes the next track’s speed. Manual cue points take precedence. If analysis or seeking fails, normal playback is used.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(player.beatSyncStatus).font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Duration").font(.headline)
                             Spacer()
@@ -252,7 +260,7 @@ struct TransitionSettingsView: View {
                         }
                         Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
                     }
-                    Text("Waveforms show up to 12 seconds of audio when decoding is supported. The fade may be shortened if the current song ends. Beat matching, EQ, effects and audio preview are not available yet. If the next track is not ready or seeking fails, normal playback is used.")
+                    Text("Waveforms show up to 12 seconds of audio when decoding is supported. The fade may be shortened if the current song ends. BPM matching is experimental; EQ, effects and audio preview are not available yet. If the next track is not ready or seeking fails, normal playback is used.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 600)
@@ -266,7 +274,7 @@ struct TransitionSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if let currentID, let nextID {
-                            player.saveMix(enabled: enabled, seconds: seconds, curve: curve, outgoingCue: outgoingCue, incomingCue: incomingCue, currentID: currentID, nextID: nextID)
+                            player.saveMix(enabled: enabled, seconds: seconds, curve: curve, outgoingCue: outgoingCue, incomingCue: incomingCue, beatSync: beatSync, currentID: currentID, nextID: nextID)
                             dismiss()
                         }
                     }
@@ -281,6 +289,7 @@ struct TransitionSettingsView: View {
                 curve = player.mixCurve
                 outgoingCue = player.outgoingCue
                 incomingCue = player.incomingCue
+                beatSync = player.beatSyncEnabled
             }
         }
     }

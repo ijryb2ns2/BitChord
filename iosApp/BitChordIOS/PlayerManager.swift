@@ -17,6 +17,7 @@ final class PlayerManager: ObservableObject {
         let curve: FadeCurve
         let outgoingCue: Double?
         let incomingCue: Double?
+        let beatSync: Bool?
     }
 
     private let pairSettingsKey = "mix.pairSettings.v1"
@@ -39,6 +40,8 @@ final class PlayerManager: ObservableObject {
         let saved = UserDefaults.standard.double(forKey: "mix.seconds")
         return (2...12).contains(saved) ? saved : 6
     }()
+    @Published private(set) var beatSyncEnabled = false
+    @Published private(set) var beatSyncStatus = "Not analyzed"
     @Published private(set) var outgoingCue: Double?
     @Published private(set) var incomingCue: Double?
     @Published private(set) var mixCurve = FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
@@ -54,6 +57,9 @@ final class PlayerManager: ObservableObject {
     private var standbyReady = false
     private var mixStart = 0.0
     private var mixLength = 0.0
+    private var beatStart: Double?
+    private var beatIncomingStart: Double?
+    private var beatRate: Float = 1
 
     var currentSong: Song? { queue.indices.contains(currentIndex) ? queue[currentIndex] : nil }
     var nextSong: Song? { queue.indices.contains(currentIndex + 1) ? queue[currentIndex + 1] : nil }
@@ -85,15 +91,16 @@ final class PlayerManager: ObservableObject {
         mixCurve = saved?.curve ?? FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
         outgoingCue = saved?.outgoingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
         incomingCue = saved?.incomingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
+        beatSyncEnabled = saved?.beatSync ?? false
     }
 
-    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, outgoingCue: Double?, incomingCue: Double?, currentID: String, nextID: String) {
+    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, outgoingCue: Double?, incomingCue: Double?, beatSync: Bool, currentID: String, nextID: String) {
         // The queue can change while the editor is open. Never apply edits to a different pair.
         guard currentSong?.id == currentID, nextSong?.id == nextID, seconds.isFinite else { return }
         cancelMix()
         let settings = PairSettings(enabled: enabled, seconds: min(12, max(2, seconds)), curve: curve,
                                     outgoingCue: outgoingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil },
-                                    incomingCue: incomingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil })
+                                    incomingCue: incomingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }, beatSync: beatSync)
         pairSettings[pairKey(currentID, nextID)] = settings
         if let data = try? JSONEncoder().encode(pairSettings) {
             UserDefaults.standard.set(data, forKey: pairSettingsKey)
@@ -112,7 +119,7 @@ final class PlayerManager: ObservableObject {
     func play() {
         guard player.currentItem != nil else { return }
         player.play()
-        if isMixing { standby.play() }
+        if isMixing { standby.play(); standby.rate = beatRate }
         isPlaying = true
         updateNowPlaying()
     }
@@ -153,6 +160,10 @@ final class PlayerManager: ObservableObject {
         standby.replaceCurrentItem(with: nil)
         standbyStatus = nil
         standbyReady = false
+        beatStart = nil
+        beatIncomingStart = nil
+        beatRate = 1
+        beatSyncStatus = "Not analyzed"
         generation += 1
     }
 
@@ -193,6 +204,10 @@ final class PlayerManager: ObservableObject {
         standbyReady = false
         standby.pause()
         standby.replaceCurrentItem(with: nil)
+        beatStart = nil
+        beatIncomingStart = nil
+        beatRate = 1
+        beatSyncStatus = beatSyncEnabled ? "Analyzing beats…" : "Off"
         generation += 1
         let token = generation
         guard mixEnabled, let song = nextSong, player.currentItem != nil else { return }
@@ -201,7 +216,39 @@ final class PlayerManager: ObservableObject {
             do {
                 let url = try await self.client.streamURL(videoId: song.id)
                 guard self.generation == token else { return }
+                // Manual cue points take precedence over automatic alignment.
+                if self.beatSyncEnabled, self.outgoingCue == nil, self.incomingCue == nil,
+                   let currentURL = (self.player.currentItem?.asset as? AVURLAsset)?.url {
+                    do {
+                        async let outgoing = BeatEstimate.analyze(url: currentURL, tail: true)
+                        async let incoming = BeatEstimate.analyze(url: url, tail: false)
+                        let (a, b) = try await (outgoing, incoming)
+                        guard self.generation == token else { return }
+                        if let a, let b {
+                            let ratio = a.bpm / b.bpm
+                            let length = self.player.currentItem?.duration.seconds ?? 0
+                            if ratio.isFinite, (0.92...1.08).contains(ratio), length.isFinite, length > 0 {
+                                let period = 60 / a.bpm
+                                let desired = max(0, length - self.mixSeconds)
+                                let origin = a.segmentStart + a.phaseSeconds
+                                let start = origin + ceil((desired - origin) / period) * period
+                                if start >= 0, start < length - 0.25 {
+                                    self.beatStart = start
+                                    self.beatIncomingStart = b.phaseSeconds
+                                    self.beatRate = Float(ratio)
+                                    self.beatSyncStatus = "Estimated \(Int(a.bpm.rounded())) / \(Int(b.bpm.rounded())) BPM"
+                                }
+                            }
+                        }
+                    } catch { /* An unreadable stream falls back to ordinary fade. */ }
+                }
+                guard self.generation == token else { return }
+                if self.beatSyncEnabled, self.beatStart == nil {
+                    self.beatSyncStatus = (self.outgoingCue != nil || self.incomingCue != nil)
+                        ? "Manual cue points — BPM sync bypassed" : "Unavailable — normal fade"
+                }
                 let item = AVPlayerItem(url: url)
+                item.audioTimePitchAlgorithm = .timeDomain
                 self.standby.volume = 0
                 self.standby.replaceCurrentItem(with: item)
                 self.standbyStatus = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
@@ -210,11 +257,12 @@ final class PlayerManager: ObservableObject {
                         guard let self, self.generation == token else { return }
                         guard ready else { self.standbyReady = false; return }
                         let requestedCue = self.incomingCue ?? 0
-                        guard requestedCue > 0 else { self.standbyReady = true; return }
+                        let beatTarget = self.beatIncomingStart
+                        guard requestedCue > 0 || beatTarget != nil else { self.standbyReady = true; return }
                         let length = item.duration.seconds
                         // Without a known duration the selected cue cannot be positioned safely.
                         guard length.isFinite, length > 0 else { self.standbyReady = false; return }
-                        let target = min(max(0, length - 0.25), min(12, length) * requestedCue)
+                        let target = min(max(0, length - 0.25), beatTarget ?? (min(12, length) * requestedCue))
                         self.standbyReady = false
                         self.standby.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
                             Task { @MainActor [weak self] in
@@ -253,13 +301,19 @@ final class PlayerManager: ObservableObject {
         let automaticStart = max(0, duration - mixSeconds)
         let windowLength = min(12, duration)
         let manualStart = outgoingCue.map { min(max(0, duration - 0.25), duration - windowLength + windowLength * $0) }
+        // Do not claim synchronization if analysis or buffering finished after the beat.
+        if !isMixing, let beatStart, seconds > beatStart + 0.2 {
+            standbyReady = false
+            beatSyncStatus = "Beat missed — normal playback"
+        }
         if !isMixing, mixEnabled, standbyReady, nextSong != nil,
-           seconds >= (manualStart ?? automaticStart), seconds < duration {
+           seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)
             guard mixLength > 0 else { return }
             isMixing = true
             standby.play()
+            standby.rate = beatRate
         }
         if isMixing {
             let progress = min(1, max(0, (seconds - mixStart) / mixLength))
@@ -284,6 +338,7 @@ final class PlayerManager: ObservableObject {
         player = standby
         standby = oldPlayer
         player.volume = 1
+        if isPlaying { player.rate = 1 }
         standby.volume = 1
         standbyStatus = nil
         standbyReady = false
