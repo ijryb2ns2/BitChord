@@ -40,14 +40,14 @@ bundle ID, and run on an iOS 16+ device. No third-party Swift packages are used.
 
 ## Experimental transition settings
 
-In Now Playing, open **Edit transition** to enable a global 2–12 second
-volume crossfade and choose a linear or equal-power curve. Settings persist
+In Now Playing, open **Edit transition** to enable a 2–12 second
+volume crossfade and choose a linear or equal-power curve. Pair settings persist
 on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
 Android AutoMix or the pictured waveform editor: it has no BPM/key detection,
-beat alignment, editable waveform, EQ, effects, per-transition settings or
-preview. Two-player audio, interruptions, remote controls, and background
+beat alignment, editable waveform, EQ, effects or preview. Pair settings are
+keyed by track IDs, so repeated occurrences of the same pair share settings. Two-player audio, interruptions, remote controls, and background
 behaviour require testing on an iPhone; crossfades are not guaranteed to be
 sample-accurate, especially while buffering.
 
@@ -88,5 +88,4 @@ signing with a compatible sideloading tool before it can be installed. Like the
 GitHub Actions workflow, the first Codemagic run must verify compilation.
 
 The transition editor also shows a diagram of the selected volume curves and
-the current and next track. The diagram is not a waveform, and changes apply
-globally rather than to a single song pair.
+the current and next track. The diagram is not a waveform, and changes are saved for the currently selected song pair.

@@ -187,20 +187,22 @@ struct NowPlayingView: View {
 }
 
 
-/// Global volume crossfade settings; curves are a diagram, not audio waveforms.
+/// Per-pair volume crossfade settings; curves are not audio waveforms.
 struct TransitionSettingsView: View {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.dismiss) private var dismiss
     @State private var enabled = false
     @State private var seconds = 6.0
     @State private var curve: PlayerManager.FadeCurve = .smooth
+    @State private var currentID: String?
+    @State private var nextID: String?
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Toggle("Enable crossfade", isOn: $enabled)
-                    Text("These settings apply to all songs in the queue.")
+                    Text("Settings are saved for this pair of songs. Existing global settings are used for other pairs.")
                         .font(.caption).foregroundStyle(.secondary)
 
                     transitionTrack(player.currentSong, label: "CURRENT TRACK", symbol: "arrow.up.right")
@@ -249,12 +251,17 @@ struct TransitionSettingsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        player.saveMix(enabled: enabled, seconds: seconds, curve: curve)
-                        dismiss()
+                        if let currentID, let nextID {
+                            player.saveMix(enabled: enabled, seconds: seconds, curve: curve, currentID: currentID, nextID: nextID)
+                            dismiss()
+                        }
                     }
+                    .disabled(currentID == nil || nextID == nil || player.currentSong?.id != currentID || player.nextSong?.id != nextID)
                 }
             }
             .onAppear {
+                currentID = player.currentSong?.id
+                nextID = player.nextSong?.id
                 enabled = player.mixEnabled
                 seconds = player.mixSeconds
                 curve = player.mixCurve

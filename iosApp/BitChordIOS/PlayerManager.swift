@@ -5,11 +5,24 @@ import MediaPlayer
 /// Experimental volume crossfade. This is not Android's beat-matched AutoMix.
 @MainActor
 final class PlayerManager: ObservableObject {
-    enum FadeCurve: String, CaseIterable, Identifiable {
+    enum FadeCurve: String, CaseIterable, Identifiable, Codable {
         case smooth, linear
         var id: String { rawValue }
         var label: String { self == .smooth ? "Smooth" : "Linear" }
     }
+
+    private struct PairSettings: Codable {
+        let enabled: Bool
+        let seconds: Double
+        let curve: FadeCurve
+    }
+
+    private let pairSettingsKey = "mix.pairSettings.v1"
+    private var pairSettings: [String: PairSettings] = {
+        guard let data = UserDefaults.standard.data(forKey: "mix.pairSettings.v1"),
+              let settings = try? JSONDecoder().decode([String: PairSettings].self, from: data) else { return [:] }
+        return settings
+    }()
 
     @Published private(set) var queue: [Song] = []
     @Published private(set) var currentIndex = -1
@@ -51,15 +64,33 @@ final class PlayerManager: ObservableObject {
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
     }
 
-    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve) {
-        // Changing settings during a transition must not leave two players running.
+    private func pairKey(_ currentID: String, _ nextID: String) -> String {
+        // Encoding the array avoids delimiter collisions between IDs.
+        let data = (try? JSONEncoder().encode([currentID, nextID])) ?? Data()
+        return data.base64EncodedString()
+    }
+
+    private func refreshPairSettings() {
+        let saved = currentSong.flatMap { current in
+            nextSong.flatMap { next in pairSettings[pairKey(current.id, next.id)] }
+        }
+        mixEnabled = saved?.enabled ?? UserDefaults.standard.bool(forKey: "mix.enabled")
+        let defaultSeconds = UserDefaults.standard.double(forKey: "mix.seconds")
+        let seconds = saved?.seconds ?? ((2...12).contains(defaultSeconds) ? defaultSeconds : 6)
+        mixSeconds = seconds.isFinite ? min(12, max(2, seconds)) : 6
+        mixCurve = saved?.curve ?? FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
+    }
+
+    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, currentID: String, nextID: String) {
+        // The queue can change while the editor is open. Never apply edits to a different pair.
+        guard currentSong?.id == currentID, nextSong?.id == nextID, seconds.isFinite else { return }
         cancelMix()
-        mixEnabled = enabled
-        mixSeconds = min(12, max(2, seconds))
-        mixCurve = curve
-        UserDefaults.standard.set(enabled, forKey: "mix.enabled")
-        UserDefaults.standard.set(mixSeconds, forKey: "mix.seconds")
-        UserDefaults.standard.set(curve.rawValue, forKey: "mix.curve")
+        let settings = PairSettings(enabled: enabled, seconds: min(12, max(2, seconds)), curve: curve)
+        pairSettings[pairKey(currentID, nextID)] = settings
+        if let data = try? JSONEncoder().encode(pairSettings) {
+            UserDefaults.standard.set(data, forKey: pairSettingsKey)
+        }
+        refreshPairSettings()
         prepareNext()
     }
 
@@ -120,6 +151,7 @@ final class PlayerManager: ObservableObject {
     private func loadCurrent() {
         guard let song = currentSong else { return }
         cancelMix()
+        refreshPairSettings()
         loadGeneration += 1
         let token = loadGeneration
         player.pause()
@@ -233,6 +265,7 @@ final class PlayerManager: ObservableObject {
         standbyReady = false
         isMixing = false
         currentIndex += 1
+        refreshPairSettings()
         currentTime = max(0, player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0)
         duration = 0
         installObservers()
