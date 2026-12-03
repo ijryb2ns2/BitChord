@@ -272,16 +272,15 @@ song. The setting lasts for the current app session. Pitch preservation is an
 attempt and can introduce artifacts; AVPlayer support and switching while
 playing, plus video and addon streams, require device testing.
 
-## Global Settings tab
+## Global Settings
 
-The Settings tab exposes the implemented repeat mode, session playback speed
+Home → Settings exposes the implemented repeat mode, session playback speed
 and pitch behavior, sleep timer, global crossfade defaults, Traditional Chinese
 lyrics translation, and foreground motion artwork display. Song-pair settings
 in Edit transition override the global crossfade defaults. Translation and the
 foreground-artwork display switch persist; the artwork switch does not disable
 Apple lookup or iOS lock-screen animated artwork. Speed and pitch mode are
-session-only. This is not feature parity with Android Settings: sign-in,
-downloads, source management and many other settings are still absent. The
+session-only. This is not feature parity with Android Settings: sign-in, automatic downloads, download quality, source management and many other settings are still absent. The
 settings screen and its bindings need compilation and testing on iPhone/iPad,
 including rotations, Split View and accessibility text sizes.
 
@@ -292,7 +291,7 @@ recorded playback; tap a row to play it, swipe to remove it, or clear all after
 confirmation. A track is recorded when the active AVPlayer reports that it is
 playing. Repeated status notifications for the most recent track are ignored,
 so resuming or repeating the same most-recent track does not update its time.
-The Settings tab can disable new recording; existing entries remain until
+Settings → 你的資料 can disable new recording; existing entries remain until
 removed. The history is saved separately from favorites and playlists, is not a
 count of listening time or a YouTube Music synced history, and does not download
 songs. The migration, playback observation, privacy switch, and deletion need
@@ -407,3 +406,10 @@ structure, continuations, personalization and Android's full Explore behavior
 are not yet implemented. The endpoint and category pages may change or fail;
 synthetic parser fixtures are in `tests/BrowseParsingTests.swift` and require
 macOS/Xcode to run.
+
+
+Settings include a category search and a Downloads category linking to the
+existing offline manager. Search matches category names and keywords, not each
+individual setting. Download is still foreground/manual only; there are no
+Wi-Fi-only, quality, background or automatic download controls. No Xcode build
+or device test has been performed for these settings changes.

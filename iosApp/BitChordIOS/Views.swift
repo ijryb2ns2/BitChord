@@ -89,29 +89,49 @@ private struct LibraryBackupDocument: FileDocument {
 
 /// Android-style categories show only controls currently supported on iOS.
 private enum IOSSettingsCategory: String, CaseIterable, Identifiable {
-    case playback = "播放", content = "內容偏好", appearance = "外觀", data = "你的資料"
+    case downloads = "下載", playback = "播放", content = "內容偏好", appearance = "外觀", data = "你的資料"
     var id: String { rawValue }
     var icon: String {
         switch self {
+        case .downloads: return "arrow.down.circle"
         case .playback: return "play.circle"
         case .content: return "text.quote"
         case .appearance: return "paintpalette"
         case .data: return "externaldrive"
         }
     }
+    var searchTerms: String {
+        switch self {
+        case .downloads: return "下載 離線 歌曲 管理 download offline"
+        case .playback: return "播放 速度 音高 重複 睡眠 定時 轉場 淡入 淡出 automix playback crossfade"
+        case .content: return "內容 歌詞 翻譯 繁體中文 lyrics translation"
+        case .appearance: return "外觀 動態 封面 appearance artwork"
+        case .data: return "資料 音樂庫 歌單 收藏 備份 匯出 匯入 最近播放 紀錄 addon data backup history"
+        }
+    }
 }
 
 struct GlobalSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    private var matchingCategories: [IOSSettingsCategory] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return IOSSettingsCategory.allCases.filter {
+            term.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(term) || $0.searchTerms.localizedCaseInsensitiveContains(term)
+        }
+    }
     var body: some View {
         NavigationStack {
             List {
-                ForEach(IOSSettingsCategory.allCases) { category in
+                ForEach(matchingCategories) { category in
                     NavigationLink {
                         IOSSettingsDetails(category: category)
                     } label: {
                         Label(category.rawValue, systemImage: category.icon)
                     }
+                }
+                if matchingCategories.isEmpty {
+                    Text("沒有符合的已移植設定。").foregroundStyle(.secondary)
                 }
                 Section {
                     Text("僅顯示已移植的設定；Android 其他項目仍在開發中。")
@@ -119,6 +139,7 @@ struct GlobalSettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .searchable(text: $query, prompt: "搜尋設定分類")
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("完成") { dismiss() } } }
         }
     }
@@ -128,6 +149,7 @@ private struct IOSSettingsDetails: View {
     let category: IOSSettingsCategory
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var offline: OfflineStore
     @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
     @AppStorage("history.recording.enabled") private var recordHistory = true
     @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
@@ -148,6 +170,23 @@ private struct IOSSettingsDetails: View {
 
     var body: some View {
             Form {
+                if category == .downloads {
+                    Section {
+                        LabeledContent("已下載歌曲", value: "\(offline.tracks.count) 首")
+                        if let song = offline.activeSong {
+                            LabeledContent("目前下載", value: song.title)
+                        }
+                        NavigationLink {
+                            OfflineLibraryView()
+                        } label: {
+                            Label("管理已下載歌曲", systemImage: "arrow.down.circle")
+                        }
+                    } header: {
+                        Text("下載")
+                    } footer: {
+                        Text("目前僅支援前景手動下載，一次一首，單首上限 200 MB。可能消耗行動數據；不支援自動下載、Wi-Fi 限制或下載品質設定。")
+                    }
+                }
                 if category == .playback {
                 Section {
                     Picker("播放速度", selection: Binding(
@@ -242,6 +281,7 @@ private struct IOSSettingsDetails: View {
                 if category == .data {
                 Section {
                     Toggle("記錄最近播放", isOn: $recordHistory)
+                    NavigationLink { LocalHistoryView() } label: { Label("管理最近播放", systemImage: "clock.arrow.circlepath") }
                 } header: {
                     Text("播放紀錄")
                 } footer: {
