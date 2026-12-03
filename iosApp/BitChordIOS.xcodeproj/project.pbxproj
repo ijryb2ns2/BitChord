@@ -14,6 +14,7 @@
 		A100000000000000000000024 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000014 /* Views.swift */; };
 		A100000000000000000000025 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000015 /* Assets.xcassets */; };
 		A100000000000000000000026 /* WaveformAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000017 /* WaveformAnalyzer.swift */; };
+		A100000000000000000000027 /* AppleMotionArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000018 /* AppleMotionArtwork.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +27,7 @@
 		A100000000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A100000000000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A100000000000000000000017 /* WaveformAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveformAnalyzer.swift; sourceTree = "<group>"; };
+		A100000000000000000000018 /* AppleMotionArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMotionArtwork.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +58,7 @@
 				A100000000000000000000013 /* PlayerManager.swift */,
 				A100000000000000000000014 /* Views.swift */,
 				A100000000000000000000017 /* WaveformAnalyzer.swift */,
+				A100000000000000000000018 /* AppleMotionArtwork.swift */,
 				A100000000000000000000015 /* Assets.xcassets */,
 				A100000000000000000000016 /* Info.plist */,
 			);
@@ -145,6 +148,7 @@
 				A100000000000000000000023 /* PlayerManager.swift in Sources */,
 				A100000000000000000000024 /* Views.swift in Sources */,
 				A100000000000000000000026 /* WaveformAnalyzer.swift in Sources */,
+				A100000000000000000000027 /* AppleMotionArtwork.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

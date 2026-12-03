@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import UIKit
 
 struct ContentView: View {
     var body: some View {
@@ -108,19 +110,27 @@ struct SongRow: View {
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showMixSettings = false
+    @State private var motionURL: URL?
+    @State private var artworkVisible = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ScrollView {
         VStack(spacing: 24) {
             if let song = player.currentSong {
-                AsyncImage(url: song.thumbnailURL) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                } placeholder: {
-                    Color.gray.opacity(0.3)
+                ZStack {
+                    AsyncImage(url: song.thumbnailURL) { image in
+                        image.resizable().aspectRatio(contentMode: .fit)
+                    } placeholder: {
+                        Color.gray.opacity(0.3)
+                    }
+                    if let motionURL {
+                        MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(maxWidth: 320, maxHeight: 320)
+                .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
                 VStack(spacing: 4) {
@@ -183,6 +193,15 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity)
         }
         .navigationTitle("Now Playing")
+        .onAppear { artworkVisible = true }
+        .onDisappear { artworkVisible = false }
+        .task(id: player.currentSong?.id) {
+            motionURL = nil
+            guard let song = player.currentSong else { return }
+            let result = await AppleMotionArtwork.shared.lookup(song: song)
+            guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
+            motionURL = result
+        }
     }
 }
 
@@ -441,5 +460,63 @@ struct WaveformPreview: View {
                 if !Task.isCancelled { unavailable = true; loading = false }
             }
         }
+    }
+}
+
+
+/// Silent foreground-only looping artwork. AVPlayerLayer starts transparent,
+/// allowing the still image underneath to remain when a stream fails.
+struct MotionArtworkView: UIViewRepresentable {
+    let url: URL
+    let playing: Bool
+
+    func makeUIView(context: Context) -> ArtworkVideoSurface {
+        let view = ArtworkVideoSurface()
+        view.configure(url: url)
+        view.setPlaying(playing)
+        return view
+    }
+    func updateUIView(_ view: ArtworkVideoSurface, context: Context) {
+        view.configure(url: url)
+        view.setPlaying(playing)
+    }
+    static func dismantleUIView(_ view: ArtworkVideoSurface, coordinator: ()) { view.stop() }
+}
+
+final class ArtworkVideoSurface: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    private var videoLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    private var player: AVQueuePlayer?
+    private var looper: AVPlayerLooper?
+    private var currentURL: URL?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        videoLayer.videoGravity = .resizeAspect
+        videoLayer.backgroundColor = UIColor.clear.cgColor
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func configure(url: URL) {
+        guard currentURL != url else { return }
+        stop()
+        currentURL = url
+        let queue = AVQueuePlayer()
+        queue.isMuted = true
+        let item = AVPlayerItem(url: url)
+        player = queue
+        looper = AVPlayerLooper(player: queue, templateItem: item)
+        videoLayer.player = queue
+    }
+    func setPlaying(_ playing: Bool) { if playing { player?.play() } else { player?.pause() } }
+    func stop() {
+        player?.pause()
+        looper?.disableLooping()
+        looper = nil
+        videoLayer.player = nil
+        player = nil
+        currentURL = nil
     }
 }

@@ -109,3 +109,19 @@ normal transition. This approximate method is not Android AutoMix, can identify
 half/double tempo incorrectly, and is not sample-accurate. Playback returns to
 normal speed after the fade. The feature requires Xcode and real-device tests,
 including buffering, interruptions, and streams that cannot be decoded.
+
+## Experimental Apple Music motion artwork
+
+Now Playing attempts to find Apple Music motion artwork for an exact matching
+song and artist, using the same unofficial web-catalog technique as Android.
+A matching video plays silently on the foreground Now Playing screen; when the
+match or video is unavailable, the still artwork remains. Apple may change or
+restrict this API; not every song has an animated cover. Search terms (song and
+artist) are sent to Apple. This feature has not been tested against the live
+Apple Music service or on an iPad.
+
+Lock Screen / Control Center receive the track's **static thumbnail** through
+`MPMediaItemArtwork`. Full animated lock-screen artwork like Apple Music is
+not implemented; public MediaPlayer static artwork is not a guarantee of that
+Apple Music-specific effect. Artwork downloading, background playback, and
+motion-video lifecycle require iOS device testing.

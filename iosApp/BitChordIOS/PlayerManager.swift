@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import UIKit
 
 /// Experimental volume crossfade. This is not Android's beat-matched AutoMix.
 @MainActor
@@ -60,6 +61,8 @@ final class PlayerManager: ObservableObject {
     private var beatStart: Double?
     private var beatIncomingStart: Double?
     private var beatRate: Float = 1
+    private var lockArtwork: MPMediaItemArtwork?
+    private var artworkGeneration = 0
 
     var currentSong: Song? { queue.indices.contains(currentIndex) ? queue[currentIndex] : nil }
     var nextSong: Song? { queue.indices.contains(currentIndex + 1) ? queue[currentIndex + 1] : nil }
@@ -178,6 +181,7 @@ final class PlayerManager: ObservableObject {
         isPlaying = false
         currentTime = 0
         duration = 0
+        loadLockArtwork(for: song)
         isLoading = true
         errorMessage = nil
         updateNowPlaying()
@@ -345,6 +349,7 @@ final class PlayerManager: ObservableObject {
         isMixing = false
         currentIndex += 1
         refreshPairSettings()
+        if let song = currentSong { loadLockArtwork(for: song) }
         currentTime = max(0, player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0)
         duration = 0
         installObservers()
@@ -360,11 +365,29 @@ final class PlayerManager: ObservableObject {
         center.previousTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.previous() }; return .success }
     }
 
+    private func loadLockArtwork(for song: Song) {
+        artworkGeneration += 1
+        let token = artworkGeneration
+        lockArtwork = nil
+        guard let url = song.thumbnailURL, url.scheme == "https" else { return }
+        Task { [weak self] in
+            do {
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      data.count <= 10_000_000, let image = UIImage(data: data),
+                      let self, self.artworkGeneration == token, self.currentSong?.id == song.id else { return }
+                self.lockArtwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                self.updateNowPlaying()
+            } catch { /* Keep the lock screen without artwork on network failure. */ }
+        }
+    }
+
     private func updateNowPlaying() {
         guard let song = currentSong else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle] = song.title
         info[MPMediaItemPropertyArtist] = song.artist
+        if let lockArtwork { info[MPMediaItemPropertyArtwork] = lockArtwork }
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
