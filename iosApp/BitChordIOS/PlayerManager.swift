@@ -198,6 +198,15 @@ final class PlayerManager: ObservableObject {
         loadCurrent()
     }
 
+    func shuffleUpcoming() {
+        guard !isMixing, !isSwitchingVideo, !isAddonSwitching,
+              currentIndex >= 0, currentIndex + 2 < queue.count else { return }
+        let start = currentIndex + 1
+        let shuffled = Array(queue[start...]).shuffled()
+        queue.replaceSubrange(start..<queue.count, with: shuffled)
+        queueDidChange()
+    }
+
     func removeUpcoming(at offsets: IndexSet) {
         guard !isMixing, !isSwitchingVideo, !isAddonSwitching, !offsets.isEmpty,
               offsets.allSatisfy({ $0 >= 0 && $0 < upcomingSongs.count }) else { return }

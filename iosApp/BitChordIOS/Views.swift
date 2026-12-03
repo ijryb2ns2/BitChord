@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import AVKit
 import UIKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var player: PlayerManager
@@ -25,9 +26,23 @@ struct ContentView: View {
     }
 }
 
+private struct LibraryBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents, data.count <= 5_000_000 else { throw LocalLibrary.BackupError.tooLarge }
+        self.data = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 /// Only controls backed by currently implemented features belong here.
 struct GlobalSettingsView: View {
     @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var library: LocalLibrary
     @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
     @AppStorage("history.recording.enabled") private var recordHistory = true
     @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
@@ -35,6 +50,13 @@ struct GlobalSettingsView: View {
     @AppStorage("mix.seconds") private var defaultMixSeconds = 6.0
     @AppStorage("mix.curve") private var defaultMixCurve = "smooth"
     @State private var showSleepTimer = false
+    @State private var backupDocument: LibraryBackupDocument?
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var readingBackup = false
+    @State private var pendingBackup: Data?
+    @State private var confirmRestore = false
+    @State private var backupMessage: String?
 
     private let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
     private var switching: Bool { player.isSwitchingVideo || player.isAddonSwitching }
@@ -138,10 +160,19 @@ struct GlobalSettingsView: View {
                 Section {
                     LabeledContent("音樂庫", value: "僅保存在此裝置")
                     LabeledContent("Addon 來源", value: "從播放頁手動連接")
+                    Button("匯出本機音樂庫備份") {
+                        do {
+                            backupDocument = LibraryBackupDocument(data: try library.exportBackup())
+                            exporting = true
+                        } catch { backupMessage = error.localizedDescription }
+                    }.disabled(readingBackup)
+                    Button("匯入本機音樂庫備份") { importing = true }.disabled(readingBackup)
+                    if readingBackup { ProgressView("讀取備份中…") }
+                    if let backupMessage { Text(backupMessage).font(.caption).foregroundStyle(.secondary) }
                 } header: {
                     Text("資料與來源")
                 } footer: {
-                    Text("本機歌單尚未同步至 YouTube Music。Addon 網址不會儲存，僅使用可信任的伺服器。")
+                    Text("備份只包含本機收藏、歌單與最近播放，不含音檔、帳號、設定或轉場；匯入會取代這些本機資料。Addon 網址不會儲存。")
                 }
 
                 Section {
@@ -152,6 +183,52 @@ struct GlobalSettingsView: View {
                 }
             }
             .navigationTitle("設定")
+            .fileExporter(isPresented: $exporting, document: backupDocument,
+                          contentType: .json, defaultFilename: "BitChord-library") { result in
+                if case .failure(let error) = result { backupMessage = error.localizedDescription }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .failure(let error): backupMessage = error.localizedDescription
+                case .success(let url):
+                    readingBackup = true
+                    backupMessage = nil
+                    Task {
+                        do {
+                            let data = try await Task.detached(priority: .userInitiated) { () throws -> Data in
+                                let accessed = url.startAccessingSecurityScopedResource()
+                                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                                let handle = try FileHandle(forReadingFrom: url)
+                                defer { try? handle.close() }
+                                var data = Data()
+                                while true {
+                                    let remaining = 5_000_001 - data.count
+                                    guard remaining > 0 else { throw LocalLibrary.BackupError.tooLarge }
+                                    let chunk = try handle.read(upToCount: min(64 * 1024, remaining)) ?? Data()
+                                    if chunk.isEmpty { break }
+                                    data.append(chunk)
+                                    guard data.count <= 5_000_000 else { throw LocalLibrary.BackupError.tooLarge }
+                                }
+                                return data
+                            }.value
+                            pendingBackup = data
+                            confirmRestore = true
+                        } catch { backupMessage = error.localizedDescription }
+                        readingBackup = false
+                    }
+                }
+            }
+            .confirmationDialog("取代本機收藏、歌單與最近播放？", isPresented: $confirmRestore, titleVisibility: .visible) {
+                Button("取代並匯入", role: .destructive) {
+                    guard let data = pendingBackup else { return }
+                    do { try library.restoreBackup(data); backupMessage = "本機音樂庫已匯入。" }
+                    catch { backupMessage = error.localizedDescription }
+                    pendingBackup = nil
+                }
+                Button("取消", role: .cancel) { pendingBackup = nil }
+            } message: {
+                Text("此操作會覆蓋這台裝置的收藏、歌單與最近播放。建議先匯出備份。")
+            }
         }
     }
 }
@@ -162,10 +239,18 @@ struct SearchView: View {
     @State private var results: [Song] = []
     @State private var isSearching = false
     @State private var errorMessage: String?
+    @State private var filter: InnerTubeClient.SearchFilter = .all
+    @State private var searchTask: Task<Void, Never>?
+    @State private var searchGeneration = 0
 
     var body: some View {
         NavigationStack {
             List {
+                Picker("搜尋類型", selection: $filter) {
+                    ForEach(InnerTubeClient.SearchFilter.allCases) { item in
+                        Text(item.label).tag(item)
+                    }
+                }.pickerStyle(.segmented)
                 if let errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(.red)
@@ -182,9 +267,11 @@ struct SearchView: View {
             }
             .navigationTitle("BitChord")
             .searchable(text: $query, prompt: "Search YouTube Music")
-            .onSubmit {
-                Task { await search() }
+            .onSubmit { startSearch() }
+            .onChange(of: filter) { _ in
+                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startSearch() }
             }
+            .onDisappear { searchTask?.cancel(); isSearching = false }
             .overlay {
                 if isSearching {
                     ProgressView()
@@ -193,18 +280,30 @@ struct SearchView: View {
         }
     }
 
-    private func search() async {
+    private func startSearch() {
+        searchTask?.cancel()
+        searchGeneration += 1
+        let token = searchGeneration
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
+        guard !q.isEmpty else { results = []; isSearching = false; errorMessage = nil; return }
+        let selected = filter
         isSearching = true
         errorMessage = nil
-        defer { isSearching = false }
-        do {
-            results = try await InnerTubeClient.shared.search(query: q)
-        } catch {
-            errorMessage = error.localizedDescription
+        results = []
+        searchTask = Task {
+            do {
+                let found = try await InnerTubeClient.shared.search(query: q, filter: selected)
+                guard !Task.isCancelled, searchGeneration == token else { return }
+                results = found
+                if found.isEmpty { errorMessage = "找不到可播放的結果。" }
+            } catch {
+                guard !Task.isCancelled, searchGeneration == token else { return }
+                errorMessage = error.localizedDescription
+            }
+            isSearching = false
         }
     }
+
 }
 
 /// Actions shared by search, the local library and the player.
@@ -492,6 +591,12 @@ struct PlaybackQueueView: View {
                     Section("Now playing") { SongRow(song: song) }
                 }
                 Section("Up next") {
+                    if player.upcomingSongs.count > 1 {
+                        Button { player.shuffleUpcoming() } label: {
+                            Label("隨機排列接下來的歌曲", systemImage: "shuffle")
+                        }
+                        .disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+                    }
                     if player.upcomingSongs.isEmpty {
                         Text("No upcoming songs. Add songs from search.")
                             .foregroundStyle(.secondary)

@@ -303,3 +303,24 @@ change the saved playlist or create a persistent shuffle mode. Editing a
 playlist does not modify a queue already playing. Playlists remain device-only,
 are not downloaded audio, and are not synced. These editing and playback flows
 still require Xcode and device testing.
+
+## Search filters and local backup
+
+Search can filter results to songs or videos using the YouTube Music guest
+search parameters. Selecting a video result still starts the audio stream; use
+Show video if a progressive video stream is available. This does not implement
+Android's automatic official audio/video pairing. Searches cancel prior requests
+and use a 15-second request timeout; the unofficial service and parsers can
+change and are not guaranteed to return playable results.
+
+Queue → 隨機排列接下來的歌曲 shuffles only the upcoming queue once, keeping
+the current song and history in place. It is not a persistent shuffle mode.
+Changing the next song cancels and re-prepares any transition.
+
+Settings can export or restore a JSON backup of **local** favorites, playlists
+and recent playback. It contains titles and listening history: store it
+privately. It does not include audio files, account credentials, settings,
+AutoMix pairs, or Android backups. Imports are capped at 5 MB, require
+confirmation, validate the schema, and replace these three local datasets;
+export a backup first. File-provider reading, validation, restoration and the
+search/queue UI have not been compiled or device-tested.

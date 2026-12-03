@@ -33,6 +33,25 @@ final class LocalLibrary: ObservableObject {
         var favorites: [Song]
         var playlists: [LocalPlaylist]
     }
+    private struct Backup: Codable {
+        let format: String
+        let version: Int
+        let favorites: [Song]
+        let playlists: [LocalPlaylist]
+        let recent: [RecentPlay]
+    }
+
+    enum BackupError: LocalizedError {
+        case invalid, tooLarge, unreadable
+        var errorDescription: String? {
+            switch self {
+            case .invalid: return "備份格式無效或內容超出限制，未變更現有資料。"
+            case .tooLarge: return "備份超過 5 MB，未變更現有資料。"
+            case .unreadable: return "現有資料無法讀取，請先修復再匯出。"
+            }
+        }
+    }
+
     private let key = "localLibrary.v1"
     private let historyKey = "localHistory.v1"
     private var storageReadable = true
@@ -153,6 +172,36 @@ final class LocalLibrary: ObservableObject {
             playlists[index].songs.remove(at: offset)
         }
         save()
+    }
+
+    func exportBackup() throws -> Data {
+        guard storageReadable, historyReadable else { throw BackupError.unreadable }
+        let data = try JSONEncoder().encode(Backup(format: "BitChord iOS local library", version: 1,
+                                                    favorites: favorites, playlists: playlists, recent: recent))
+        guard data.count <= 5_000_000 else { throw BackupError.tooLarge }
+        return data
+    }
+
+    func restoreBackup(_ data: Data) throws {
+        guard data.count <= 5_000_000 else { throw BackupError.tooLarge }
+        let backup: Backup
+        do { backup = try JSONDecoder().decode(Backup.self, from: data) }
+        catch { throw BackupError.invalid }
+        func unique(_ ids: [String]) -> Bool { ids.allSatisfy { !$0.isEmpty } && Set(ids).count == ids.count }
+        guard backup.format == "BitChord iOS local library", backup.version == 1,
+              backup.favorites.count <= 10_000, backup.playlists.count <= 1_000, backup.recent.count <= 100,
+              unique(backup.favorites.map { $0.id }), unique(backup.recent.map { $0.id }),
+              Set(backup.playlists.map { $0.id }).count == backup.playlists.count,
+              backup.playlists.allSatisfy({ !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                  $0.songs.count <= 10_000 && unique($0.songs.map { $0.id }) }) else { throw BackupError.invalid }
+        // Validate and encode both payloads before touching existing data.
+        let libraryData = try JSONEncoder().encode(Snapshot(favorites: backup.favorites, playlists: backup.playlists))
+        let historyData = try JSONEncoder().encode(backup.recent)
+        UserDefaults.standard.set(libraryData, forKey: key)
+        UserDefaults.standard.set(historyData, forKey: historyKey)
+        storageReadable = true; historyReadable = true
+        storageError = nil; historyError = nil
+        favorites = backup.favorites; playlists = backup.playlists; recent = backup.recent
     }
 
     private func save() {

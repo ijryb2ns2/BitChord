@@ -39,8 +39,23 @@ final class InnerTubeClient {
 
     // MARK: - Search
 
-    func search(query: String) async throws -> [Song] {
-        let body: [String: Any] = [
+    enum SearchFilter: String, CaseIterable, Identifiable {
+        case all, songs, videos
+        var id: String { rawValue }
+        var label: String {
+            switch self { case .all: return "全部"; case .songs: return "歌曲"; case .videos: return "影片" }
+        }
+        var params: String? {
+            switch self {
+            case .all: return nil
+            case .songs: return "EgWKAQIIAWoKEAkQChAFEAMQBA=="
+            case .videos: return "EgWKAQIQAWoKEAkQChAFEAMQBA=="
+            }
+        }
+    }
+
+    func search(query: String, filter: SearchFilter = .all) async throws -> [Song] {
+        var body: [String: Any] = [
             "context": [
                 "client": [
                     "clientName": "WEB_REMIX",
@@ -51,6 +66,7 @@ final class InnerTubeClient {
             ],
             "query": query
         ]
+        if let params = filter.params { body["params"] = params }
         let json = try await post(path: "search", body: body)
         return Self.parseSearch(json)
     }
@@ -109,6 +125,7 @@ final class InnerTubeClient {
             url: URL(string: "https://music.youtube.com/youtubei/v1/\(path)?alt=json&key=\(apiKey)")!
         )
         request.httpMethod = "POST"
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
         request.setValue("https://music.youtube.com/", forHTTPHeaderField: "Referer")
@@ -152,7 +169,8 @@ final class InnerTubeClient {
     private static func parseResponsiveItem(_ item: [String: Any]) -> Song? {
         guard
             let row = item["musicResponsiveListItemRenderer"] as? [String: Any],
-            let videoId = (row["playlistItemData"] as? [String: Any])?["videoId"] as? String,
+            let videoId = ((row["playlistItemData"] as? [String: Any])?["videoId"] as? String)
+                ?? (((row["navigationEndpoint"] as? [String: Any])?["watchEndpoint"] as? [String: Any])?["videoId"] as? String),
             let columns = row["flexColumns"] as? [[String: Any]],
             !columns.isEmpty
         else { return nil }
