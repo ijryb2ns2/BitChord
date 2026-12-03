@@ -85,8 +85,45 @@ private struct LibraryBackupDocument: FileDocument {
     }
 }
 
-/// Only controls backed by currently implemented features belong here.
+/// Android-style categories show only controls currently supported on iOS.
+private enum IOSSettingsCategory: String, CaseIterable, Identifiable {
+    case playback = "播放", content = "內容偏好", appearance = "外觀", data = "你的資料"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .playback: return "play.circle"
+        case .content: return "text.quote"
+        case .appearance: return "paintpalette"
+        case .data: return "externaldrive"
+        }
+    }
+}
+
 struct GlobalSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(IOSSettingsCategory.allCases) { category in
+                    NavigationLink {
+                        IOSSettingsDetails(category: category)
+                    } label: {
+                        Label(category.rawValue, systemImage: category.icon)
+                    }
+                }
+                Section {
+                    Text("僅顯示已移植的設定；Android 其他項目仍在開發中。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("設定")
+            .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("完成") { dismiss() } } }
+        }
+    }
+}
+
+private struct IOSSettingsDetails: View {
+    let category: IOSSettingsCategory
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var library: LocalLibrary
     @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
@@ -108,8 +145,8 @@ struct GlobalSettingsView: View {
     private var switching: Bool { player.isSwitchingVideo || player.isAddonSwitching }
 
     var body: some View {
-        NavigationStack {
             Form {
+                if category == .playback {
                 Section {
                     Picker("播放速度", selection: Binding(
                         get: { player.playbackSpeed },
@@ -179,6 +216,8 @@ struct GlobalSettingsView: View {
                     Text("只影響沒有儲存個別設定的歌曲組合；波形接點與 BPM 同步仍在播放頁的 Edit transition 設定。")
                 }
 
+                }
+                if category == .content {
                 Section {
                     Toggle("自動翻譯成繁體中文", isOn: $translateLyrics)
                 } header: {
@@ -187,6 +226,8 @@ struct GlobalSettingsView: View {
                     Text("開啟歌詞時向 LRCLIB 查詢。啟用翻譯會把歌詞文字傳送至 Google 的非官方翻譯服務；結果和可用性不保證。")
                 }
 
+                }
+                if category == .appearance {
                 Section {
                     Toggle("播放頁動態封面", isOn: $foregroundMotion)
                 } header: {
@@ -195,6 +236,8 @@ struct GlobalSettingsView: View {
                     Text("僅控制 App 播放頁的動畫顯示；不控制 iOS 鎖屏動畫或 Apple Music 封面查找。")
                 }
 
+                }
+                if category == .data {
                 Section {
                     Toggle("記錄最近播放", isOn: $recordHistory)
                 } header: {
@@ -227,8 +270,9 @@ struct GlobalSettingsView: View {
                 } header: {
                     Text("關於此版本")
                 }
+                }
             }
-            .navigationTitle("設定")
+            .navigationTitle(category.rawValue)
             .fileExporter(isPresented: $exporting, document: backupDocument,
                           contentType: .json, defaultFilename: "BitChord-library") { result in
                 if case .failure(let error) = result { backupMessage = error.localizedDescription }
@@ -275,7 +319,6 @@ struct GlobalSettingsView: View {
             } message: {
                 Text("此操作會覆蓋這台裝置的收藏、歌單與最近播放。建議先匯出備份。")
             }
-        }
     }
 }
 
@@ -425,11 +468,20 @@ struct SearchView: View {
     var body: some View {
         NavigationStack {
             List {
-                Picker("搜尋類型", selection: $filter) {
-                    ForEach(InnerTubeClient.SearchFilter.allCases) { item in
-                        Text(item.label).tag(item)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(InnerTubeClient.SearchFilter.allCases) { item in
+                            Button { filter = item } label: {
+                                Text(item.label).font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, 16).padding(.vertical, 8)
+                                    .background(filter == item ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.12), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(filter == item ? .isSelected : [])
+                        }
                     }
-                }.pickerStyle(.menu)
+                }
+                .listRowSeparator(.hidden)
                 if let errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(.red)
@@ -1056,6 +1108,7 @@ struct SleepTimerView: View {
 
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var library: LocalLibrary
     @State private var showMixSettings = false
     @State private var showQueue = false
     @State private var showLyrics = false
@@ -1136,142 +1189,119 @@ struct NowPlayingView: View {
     }
 
     private func controls(song: Song) -> some View {
-        VStack(spacing: 24) {
-                VStack(spacing: 4) {
-                    Text(song.title)
-                        .font(.title2)
-                        .multilineTextAlignment(.center)
-                    Text(song.artist)
-                        .foregroundStyle(.secondary)
+        VStack(spacing: 18) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(song.title).font(.title2.bold()).lineLimit(2)
+                    Text(song.artist).foregroundStyle(.secondary).lineLimit(1)
                 }
-
-                Slider(
-                    value: Binding(
-                        get: { min(player.currentTime, player.duration > 0 ? player.duration : 1) },
-                        set: { player.seek(to: $0) }
-                    ),
-                    in: 0...(player.duration > 0 ? player.duration : 1)
-                )
-
-                HStack(spacing: 48) {
-                    Button {
-                        player.previous()
-                    } label: {
-                        Image(systemName: "backward.fill")
-                    }
-                    Button {
-                        player.togglePlayPause()
-                    } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.largeTitle)
-                    }
-                    Button {
-                        player.next()
-                    } label: {
-                        Image(systemName: "forward.fill")
-                    }
+                Spacer(minLength: 0)
+                Button { library.toggleFavorite(song) } label: {
+                    Image(systemName: library.isFavorite(song) ? "heart.fill" : "heart")
+                        .font(.title2).frame(width: 44, height: 44)
                 }
-                .font(.title)
-
+                .disabled(!library.canEdit)
+                .accessibilityLabel(library.isFavorite(song) ? "移除本機收藏" : "加入本機收藏")
+                SongOptionsMenu(song: song)
+            }
+            VStack(spacing: 2) {
+                Slider(value: Binding(
+                    get: { min(max(0, player.currentTime), player.duration > 0 ? player.duration : 1) },
+                    set: { player.seek(to: $0) }
+                ), in: 0...(player.duration > 0 ? player.duration : 1))
+                .accessibilityLabel("播放進度")
+                HStack {
+                    Text(timeText(player.currentTime))
+                    Spacer()
+                    Text(timeText(player.duration))
+                }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button { player.shuffleUpcoming() } label: {
+                    Image(systemName: "shuffle").frame(width: 44, height: 44)
+                }
+                .disabled(player.upcomingSongs.count < 2 || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+                .accessibilityLabel("隨機排列接下來的佇列")
+                Spacer()
+                Button { player.previous() } label: { Image(systemName: "backward.end.fill") }
+                    .accessibilityLabel("上一首")
+                Spacer()
+                Button { player.togglePlayPause() } label: {
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.title).frame(width: 66, height: 66)
+                        .background(Color.primary.opacity(0.12), in: Circle())
+                }.accessibilityLabel(player.isPlaying ? "暫停" : "播放")
+                Spacer()
+                Button { player.next() } label: { Image(systemName: "forward.end.fill") }
+                    .accessibilityLabel("下一首")
+                Spacer()
+                Button { player.cycleRepeatMode() } label: {
+                    Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
+                        .foregroundStyle(player.repeatMode == .off ? Color.secondary : Color.accentColor)
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                .accessibilityLabel("重複播放：\(player.repeatMode.label)")
+            }.font(.title2)
+            HStack(spacing: 12) {
+                Button { showLyrics = true } label: { Label("歌詞", systemImage: "text.quote") }
+                Spacer()
+                Button { showQueue = true } label: { Label("佇列", systemImage: "text.line.first.and.arrowtriangle.forward") }
+                Spacer()
                 Menu {
-                    ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in
-                        Button { player.setPlaybackSpeed(speed) } label: {
-                            if speed == player.playbackSpeed {
-                                Label(String(format: "%g×", speed), systemImage: "checkmark")
-                            } else {
-                                Text(String(format: "%g×", speed))
+                    Button { showMixSettings = true } label: { Label("編輯轉場", systemImage: "slider.horizontal.3") }
+                    Button { showSleepTimer = true } label: { Label("睡眠定時器", systemImage: "moon.zzz") }
+                    Button { showAddon = true } label: { Label("Addon 音源", systemImage: "waveform.badge.magnifyingglass") }
+                        .disabled(player.isLoading || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+                    Button { player.toggleVideoMode() } label: {
+                        Label(player.isVideoMode ? "切換至音訊" : "顯示影片", systemImage: player.isVideoMode ? "music.note" : "video")
+                    }.disabled(player.isLoading || player.isSwitchingVideo || player.isMixing || player.isAddonSwitching)
+                    Menu("播放速度") {
+                        ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in
+                            Button { player.setPlaybackSpeed(speed) } label: {
+                                if speed == player.playbackSpeed { Label(String(format: "%g×", speed), systemImage: "checkmark") }
+                                else { Text(String(format: "%g×", speed)) }
                             }
                         }
+                    }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                    Menu("變速時的音高") {
+                        Button { player.setPitchFollowsSpeed(false) } label: {
+                            if !player.pitchFollowsSpeed { Label("保持音高", systemImage: "checkmark") } else { Text("保持音高") }
+                        }
+                        Button { player.setPitchFollowsSpeed(true) } label: {
+                            if player.pitchFollowsSpeed { Label("音高隨速度變化", systemImage: "checkmark") } else { Text("音高隨速度變化") }
+                        }
+                    }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
+                    if player.addonSourceInfo != nil {
+                        Button("回到 YouTube 音源（重新播放）") { player.restoreYouTubeStream() }
                     }
-                } label: {
-                    Label(String(format: "Speed %g×", player.playbackSpeed), systemImage: "speedometer")
-                }
-                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
-                Menu {
-                    Button { player.setPitchFollowsSpeed(false) } label: {
-                        if !player.pitchFollowsSpeed { Label("Preserve pitch", systemImage: "checkmark") }
-                        else { Text("Preserve pitch") }
-                    }
-                    Button { player.setPitchFollowsSpeed(true) } label: {
-                        if player.pitchFollowsSpeed { Label("Pitch follows speed", systemImage: "checkmark") }
-                        else { Text("Pitch follows speed") }
-                    }
-                } label: {
-                    Label(player.pitchFollowsSpeed ? "Pitch follows speed" : "Preserve pitch", systemImage: "waveform")
-                }
-                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
-                if player.pitchFollowsSpeed {
-                    Text("Slower playback lowers pitch; faster playback raises it.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if player.playbackSpeed != 1 {
-                    Text("Automatic transitions are paused at this speed.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-
-                Button { player.cycleRepeatMode() } label: {
-                    Label(player.repeatMode.label, systemImage: player.repeatMode == .one ? "repeat.1" : "repeat")
-                }
-                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
-
-                SongOptionsMenu(song: song)
-
-                Button { player.toggleVideoMode() } label: {
-                    Label(player.isSwitchingVideo ? "Switching…" : (player.isVideoMode ? "Switch to audio" : "Show video"),
-                          systemImage: player.isVideoMode ? "music.note" : "video")
-                }
-                .disabled(player.isLoading || player.isSwitchingVideo || player.isMixing || player.isAddonSwitching)
-                if let message = player.videoMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-
-                Button { showAddon = true } label: {
-                    Label("Addon audio quality", systemImage: "waveform.badge.magnifyingglass")
-                }
-                .disabled(player.isLoading || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
-                .sheet(isPresented: $showAddon) { AddonLookupView() }
-                if player.isAddonSwitching { ProgressView("Checking addon stream…") }
-                if let info = player.addonSourceInfo {
-                    Text("Addon: \(info)").font(.caption)
-                    Button("Return to YouTube (restart song)") { player.restoreYouTubeStream() }
-                        .font(.caption)
-                }
-                if let error = player.addonMessage {
-                    Text(error).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
-
-                Button { showLyrics = true } label: {
-                    Label("Lyrics", systemImage: "text.quote")
-                }
-                .sheet(isPresented: $showLyrics) { LyricsView() }
-
-                Button { showSleepTimer = true } label: {
-                    Label("Sleep timer", systemImage: "moon.zzz")
-                }
-                .sheet(isPresented: $showSleepTimer) { SleepTimerView() }
-
-                Button { showQueue = true } label: {
-                    Label("Queue (\(player.upcomingSongs.count))", systemImage: "text.line.first.and.arrowtriangle.forward")
-                }
-                .sheet(isPresented: $showQueue) { PlaybackQueueView() }
-
-                Button { showMixSettings = true } label: {
-                    Label(player.isMixing ? "Mixing…" : "Edit transition", systemImage: "slider.horizontal.3")
-                }
-                .sheet(isPresented: $showMixSettings) { TransitionSettingsView() }
-
-                if player.isLoading {
-                    ProgressView("Loading…")
-                }
-                if let error = player.errorMessage {
-                    Text(error)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                }
+                } label: { Label("更多", systemImage: "ellipsis") }
+            }.font(.subheadline)
+            if player.playbackSpeed != 1 {
+                Text("\(String(format: "%g×", player.playbackSpeed))：自動轉場暫停")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if player.isLoading || player.isAddonSwitching { ProgressView("載入中…") }
+            if let info = player.addonSourceInfo { Text("Addon: \(info)").font(.caption).foregroundStyle(.secondary) }
+            if let message = player.videoMessage ?? player.addonMessage ?? player.errorMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
+        .sheet(isPresented: $showLyrics) { LyricsView() }
+        .sheet(isPresented: $showQueue) { PlaybackQueueView() }
+        .sheet(isPresented: $showSleepTimer) { SleepTimerView() }
+        .sheet(isPresented: $showAddon) { AddonLookupView() }
+        .sheet(isPresented: $showMixSettings) { TransitionSettingsView() }
     }
+
+    private func timeText(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0, seconds < 864_000 else { return "0:00" }
+        let total = Int(seconds)
+        if total >= 3600 { return String(format: "%d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60) }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
 }
 
 

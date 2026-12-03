@@ -391,3 +391,10 @@ initial adaptation of Android's navigation, not a pixel-identical port: Android'
 Explore and Radio tabs, scroll-responsive glass bar, and many player, search and
 settings layouts and features have not yet been ported. The iOS layout has not
 been compiled or tested on devices.
+
+The player now groups transport, favorite, lyrics and queue controls in a more
+Android-like layout; other actions remain in its menu. Search filters use
+horizontal chips and settings are grouped into supported categories. Shuffle is
+a one-time rearrangement of upcoming tracks, not Android's persistent shuffle
+mode. These are UI adaptations using existing iOS functionality, not full Android
+feature or visual parity; they still require an Xcode build and device testing.
