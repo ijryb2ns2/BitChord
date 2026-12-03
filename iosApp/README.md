@@ -86,3 +86,7 @@ select **iOS IPA (unsigned)**, not the development-signing workflow. The
 resulting `BitChord-unsigned.ipa` is an unsigned device build and still requires
 signing with a compatible sideloading tool before it can be installed. Like the
 GitHub Actions workflow, the first Codemagic run must verify compilation.
+
+The transition editor also shows a diagram of the selected volume curves and
+the current and next track. The diagram is not a waveform, and changes apply
+globally rather than to a single song pair.

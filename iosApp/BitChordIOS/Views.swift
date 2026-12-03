@@ -187,7 +187,7 @@ struct NowPlayingView: View {
 }
 
 
-/// Global settings for the basic crossfade, not a per-track beat editor.
+/// Global volume crossfade settings; curves are a diagram, not audio waveforms.
 struct TransitionSettingsView: View {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.dismiss) private var dismiss
@@ -197,30 +197,51 @@ struct TransitionSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Tracks") {
-                    LabeledContent("Current", value: player.currentSong?.title ?? "None")
-                    LabeledContent("Next", value: player.nextSong?.title ?? "No next track")
-                }
-                Section("Crossfade") {
-                    Toggle("Enable transitions", isOn: $enabled)
-                    Picker("Curve", selection: $curve) {
-                        ForEach(PlayerManager.FadeCurve.allCases) { item in
-                            Text(item.label).tag(item)
-                        }
-                    }
-                    .disabled(!enabled)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Toggle("Enable crossfade", isOn: $enabled)
+                    Text("These settings apply to all songs in the queue.")
+                        .font(.caption).foregroundStyle(.secondary)
+
+                    transitionTrack(player.currentSong, label: "CURRENT TRACK", symbol: "arrow.up.right")
+                    TransitionCurveDiagram(curve: curve, enabled: enabled)
+                        .frame(height: 180)
+                        .accessibilityLabel("Volume curve diagram. Current track fades out; next track fades in.")
                     HStack {
-                        Text("Duration")
-                        Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
-                        Text("\(Int(seconds)) s").monospacedDigit()
+                        Label("Current", systemImage: "circle.fill").foregroundStyle(.orange)
+                        Spacer()
+                        Label("Next", systemImage: "circle.fill").foregroundStyle(.cyan)
                     }
+                    .font(.caption)
+                    transitionTrack(player.nextSong, label: "NEXT TRACK", symbol: "arrow.down.right")
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Transition style").font(.headline)
+                        Picker("Transition style", selection: $curve) {
+                            ForEach(PlayerManager.FadeCurve.allCases) { item in
+                                Text(item.label).tag(item)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(!enabled)
+                        Text(curve == .smooth ? "Equal-power blend" : "Linear volume fade")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Duration").font(.headline)
+                            Spacer()
+                            Text("\(Int(seconds)) seconds").monospacedDigit()
+                        }
+                        Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
+                    }
+                    Text("The chart shows volume, not the audio waveform. Beat matching, EQ, effects and preview are not available yet. If the next track is not ready, normal playback is used.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section {
-                    Text("Crossfade uses volume only. Beat matching, waveform editing and EQ are not implemented. If the next track is not ready, normal playback is used.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                .frame(maxWidth: 600)
+                .padding()
+                .frame(maxWidth: .infinity)
             }
             .navigationTitle("Edit transition")
             .navigationBarTitleDisplayMode(.inline)
@@ -239,5 +260,67 @@ struct TransitionSettingsView: View {
                 curve = player.mixCurve
             }
         }
+    }
+
+    private func transitionTrack(_ song: Song?, label: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: song?.thumbnailURL) { image in
+                image.resizable().aspectRatio(contentMode: .fit)
+            } placeholder: {
+                Image(systemName: "music.note").foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.secondary.opacity(0.12))
+            }
+            .frame(width: 54, height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label).font(.caption2).foregroundStyle(.secondary)
+                Text(song?.title ?? "No track selected").font(.subheadline.weight(.semibold)).lineLimit(1)
+                if let song { Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: symbol).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Illustrates the exact two volume curves used by PlayerManager.tick.
+struct TransitionCurveDiagram: View {
+    let curve: PlayerManager.FadeCurve
+    let enabled: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let inset: CGFloat = 16
+            let width = max(0, size.width - 2 * inset)
+            let height = max(0, size.height - 2 * inset)
+            var grid = Path()
+            for index in 0...4 {
+                let x = inset + width * CGFloat(index) / 4
+                grid.move(to: CGPoint(x: x, y: inset))
+                grid.addLine(to: CGPoint(x: x, y: inset + height))
+                let y = inset + height * CGFloat(index) / 4
+                grid.move(to: CGPoint(x: inset, y: y))
+                grid.addLine(to: CGPoint(x: inset + width, y: y))
+            }
+            context.stroke(grid, with: .color(.secondary.opacity(0.25)), lineWidth: 1)
+            for incoming in [false, true] {
+                var path = Path()
+                for index in 0...100 {
+                    let t = Double(index) / 100
+                    let value: Double
+                    if curve == .smooth {
+                        value = incoming ? sin(t * .pi / 2) : cos(t * .pi / 2)
+                    } else {
+                        value = incoming ? t : 1 - t
+                    }
+                    let point = CGPoint(x: inset + width * CGFloat(t), y: inset + height * CGFloat(1 - value))
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                context.stroke(path, with: .color(incoming ? .cyan : .orange), lineWidth: 3)
+            }
+        }
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+        .opacity(enabled ? 1 : 0.45)
     }
 }
