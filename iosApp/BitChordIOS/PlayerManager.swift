@@ -131,6 +131,57 @@ final class PlayerManager: ObservableObject {
         loadCurrent()
     }
 
+    // Only the upcoming portion is editable. The current entry and history
+    // stay in place, including when the same song appears more than once.
+    var upcomingSongs: [Song] {
+        guard currentIndex >= 0, currentIndex + 1 < queue.count else { return [] }
+        return Array(queue[(currentIndex + 1)...])
+    }
+
+    private func queueDidChange() {
+        cancelMix()
+        refreshPairSettings()
+        prepareNext()
+    }
+
+    func enqueue(_ song: Song, playNext: Bool) {
+        guard !isMixing, !isSwitchingVideo else { return }
+        guard queue.indices.contains(currentIndex) else {
+            play(song, in: [song])
+            return
+        }
+        if playNext { queue.insert(song, at: currentIndex + 1) }
+        else { queue.append(song) }
+        queueDidChange()
+    }
+
+    func playUpcoming(at offset: Int) {
+        guard !isMixing, !isSwitchingVideo, offset >= 0,
+              offset < upcomingSongs.count else { return }
+        currentIndex += offset + 1
+        loadCurrent()
+    }
+
+    func removeUpcoming(at offsets: IndexSet) {
+        guard !isMixing, !isSwitchingVideo, !offsets.isEmpty,
+              offsets.allSatisfy({ $0 >= 0 && $0 < upcomingSongs.count }) else { return }
+        for offset in offsets.sorted(by: >) { queue.remove(at: currentIndex + 1 + offset) }
+        queueDidChange()
+    }
+
+    func moveUpcoming(from offsets: IndexSet, to destination: Int) {
+        let count = upcomingSongs.count
+        guard !isMixing, !isSwitchingVideo, !offsets.isEmpty,
+              (0...count).contains(destination),
+              offsets.allSatisfy({ $0 >= 0 && $0 < count }) else { return }
+        let start = currentIndex + 1
+        let selected = offsets.map { queue[start + $0] }
+        for offset in offsets.sorted(by: >) { queue.remove(at: start + offset) }
+        let adjusted = destination - offsets.filter { $0 < destination }.count
+        queue.insert(contentsOf: selected, at: start + adjusted)
+        queueDidChange()
+    }
+
     func play() {
         guard player.currentItem != nil else { return }
         player.play()

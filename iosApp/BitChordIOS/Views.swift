@@ -33,10 +33,25 @@ struct SearchView: View {
                         .foregroundStyle(.red)
                 }
                 ForEach(results) { song in
-                    SongRow(song: song)
-                        .onTapGesture {
-                            player.play(song, in: results)
+                    HStack {
+                        Button { player.play(song, in: results) } label: {
+                            SongRow(song: song)
                         }
+                        .buttonStyle(.plain)
+                        Menu {
+                            Button { player.enqueue(song, playNext: true) } label: {
+                                Label("Play next", systemImage: "text.insert")
+                            }
+                            Button { player.enqueue(song, playNext: false) } label: {
+                                Label("Add to queue", systemImage: "text.badge.plus")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .padding(8)
+                        }
+                        .disabled(player.isMixing || player.isSwitchingVideo)
+                        .accessibilityLabel("Queue options for \(song.title)")
+                    }
                 }
             }
             .navigationTitle("BitChord")
@@ -108,9 +123,55 @@ struct SongRow: View {
     }
 }
 
+struct PlaybackQueueView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let song = player.currentSong {
+                    Section("Now playing") { SongRow(song: song) }
+                }
+                Section("Up next") {
+                    if player.upcomingSongs.isEmpty {
+                        Text("No upcoming songs. Add songs from search.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        // Index identity permits repeated occurrences of the same song.
+                        ForEach(Array(player.upcomingSongs.enumerated()), id: \.offset) { offset, song in
+                            Button { player.playUpcoming(at: offset) } label: {
+                                SongRow(song: song)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(player.isMixing || player.isSwitchingVideo)
+                        }
+                        .onDelete { player.removeUpcoming(at: $0) }
+                        .onMove { player.moveUpcoming(from: $0, to: $1) }
+                    }
+                }
+                if player.isMixing || player.isSwitchingVideo {
+                    Text("Queue editing is unavailable during a transition or video switch.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Queue")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    EditButton().disabled(player.isMixing || player.isSwitchingVideo || player.upcomingSongs.isEmpty)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showMixSettings = false
+    @State private var showQueue = false
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -183,6 +244,11 @@ struct NowPlayingView: View {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
+
+                Button { showQueue = true } label: {
+                    Label("Queue (\(player.upcomingSongs.count))", systemImage: "text.line.first.and.arrowtriangle.forward")
+                }
+                .sheet(isPresented: $showQueue) { PlaybackQueueView() }
 
                 Button { showMixSettings = true } label: {
                     Label(player.isMixing ? "Mixing…" : "Edit transition", systemImage: "slider.horizontal.3")

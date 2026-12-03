@@ -152,3 +152,12 @@ ciphering, tokens or formats not supported here; a video can be unavailable or
 fail after loading. Playback and switching have not yet been built or tested on
 an iOS device. The queue advances using audio mode. Apple lock-screen artwork
 and waveform settings remain independent of this feature.
+
+## Experimental queue editing
+
+Search results have a menu to play a song next or add it to the end. Now
+Playing opens a queue sheet where upcoming entries can be selected, removed,
+or reordered, including duplicate tracks. Changing the next song cancels and
+re-prepares the experimental transition; editing is disabled while a transition
+or video switch is in progress. The queue is in memory only and is not a synced
+playlist. This UI and playback behavior still need Xcode and device testing.
