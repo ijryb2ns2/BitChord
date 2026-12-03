@@ -28,6 +28,7 @@ private enum OfflineError: LocalizedError {
 private final class OfflineTransfer: NSObject, URLSessionDownloadDelegate {
     private let limit: Int64 = 200_000_000
     private let destination: URL
+    private let unmeteredOnly: Bool
     private let progress: (Int64, Int64) -> Void
     private let completion: (Result<URL, Error>) -> Void
     private var savedURL: URL?
@@ -35,15 +36,16 @@ private final class OfflineTransfer: NSObject, URLSessionDownloadDelegate {
     private var session: URLSession?
     private var task: URLSessionDownloadTask?
 
-    init(destination: URL, progress: @escaping (Int64, Int64) -> Void,
+    init(destination: URL, unmeteredOnly: Bool, progress: @escaping (Int64, Int64) -> Void,
          completion: @escaping (Result<URL, Error>) -> Void) {
         self.destination = destination
+        self.unmeteredOnly = unmeteredOnly
         self.progress = progress
         self.completion = completion
     }
 
     func start(_ url: URL) {
-        let configuration = URLSessionConfiguration.ephemeral
+        let configuration = OfflineStore.networkConfiguration(unmeteredOnly: unmeteredOnly)
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 600
         configuration.waitsForConnectivity = false
@@ -133,9 +135,22 @@ final class OfflineStore: ObservableObject {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// Applied to both stream resolution and file transfer, including redirects.
+    /// This policy excludes cellular and networks iOS marks as expensive; it is
+    /// not an interface-type guarantee (Ethernet can be allowed too).
+    nonisolated static func networkConfiguration(unmeteredOnly: Bool) -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.allowsCellularAccess = !unmeteredOnly
+        configuration.allowsExpensiveNetworkAccess = !unmeteredOnly
+        configuration.waitsForConnectivity = false
+        return configuration
+    }
+
     func download(_ song: Song) {
         guard readable, activeSong == nil, localURL(for: song) == nil, let directory else { return }
         let id = UUID()
+        // Snapshot the policy for the entire download, including resolution.
+        let unmeteredOnly = UserDefaults.standard.bool(forKey: "downloads.unmeteredOnly")
         token = id
         activeSong = song
         bytesWritten = 0; expectedBytes = 0; message = nil
@@ -145,12 +160,14 @@ final class OfflineStore: ObservableObject {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 var resource = URLResourceValues(); resource.isExcludedFromBackup = true
                 var folder = directory; try? folder.setResourceValues(resource)
-                let source = try await InnerTubeClient.shared.streamURL(videoId: song.id)
+                let resolverSession = URLSession(configuration: Self.networkConfiguration(unmeteredOnly: unmeteredOnly))
+                defer { resolverSession.invalidateAndCancel() }
+                let source = try await InnerTubeClient(session: resolverSession).streamURL(videoId: song.id)
                 guard !Task.isCancelled, self.token == id else { return }
                 guard source.scheme?.lowercased() == "https" else { throw OfflineError.http }
                 let fileID = UUID()
                 let destination = directory.appendingPathComponent(fileID.uuidString + ".mp4")
-                let transfer = OfflineTransfer(destination: destination, progress: { [weak self] written, expected in
+                let transfer = OfflineTransfer(destination: destination, unmeteredOnly: unmeteredOnly, progress: { [weak self] written, expected in
                     Task { @MainActor [weak self] in
                         guard let self, self.token == id else { return }
                         self.bytesWritten = written; self.expectedBytes = expected

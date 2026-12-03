@@ -7,6 +7,14 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showPlayer = false
+    @AppStorage("appearance.colorScheme") private var colorScheme = "system"
+    private var preferredScheme: ColorScheme? {
+        switch colorScheme {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
 
     var body: some View {
         TabView {
@@ -71,6 +79,7 @@ struct ContentView: View {
         }
         .environmentObject(player.library)
         .environmentObject(player.offline)
+        .preferredColorScheme(preferredScheme)
     }
 }
 
@@ -102,10 +111,10 @@ private enum IOSSettingsCategory: String, CaseIterable, Identifiable {
     }
     var searchTerms: String {
         switch self {
-        case .downloads: return "下載 離線 歌曲 管理 download offline"
+        case .downloads: return "下載 離線 歌曲 管理 行動數據 wifi 計費 網路 download offline cellular"
         case .playback: return "播放 速度 音高 重複 睡眠 定時 轉場 淡入 淡出 automix playback crossfade"
         case .content: return "內容 歌詞 翻譯 繁體中文 lyrics translation"
-        case .appearance: return "外觀 動態 封面 appearance artwork"
+        case .appearance: return "外觀 主題 深色 淺色 夜間 動態 封面 appearance artwork dark light theme"
         case .data: return "資料 音樂庫 歌單 收藏 備份 匯出 匯入 最近播放 紀錄 addon data backup history"
         }
     }
@@ -150,6 +159,8 @@ private struct IOSSettingsDetails: View {
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var library: LocalLibrary
     @EnvironmentObject private var offline: OfflineStore
+    @AppStorage("downloads.unmeteredOnly") private var unmeteredOnly = false
+    @AppStorage("appearance.colorScheme") private var colorScheme = "system"
     @AppStorage("lyrics.translation.enabled") private var translateLyrics = true
     @AppStorage("history.recording.enabled") private var recordHistory = true
     @AppStorage("artwork.foregroundMotion.enabled") private var foregroundMotion = true
@@ -172,6 +183,7 @@ private struct IOSSettingsDetails: View {
             Form {
                 if category == .downloads {
                     Section {
+                        Toggle("限制行動數據及計費網路", isOn: $unmeteredOnly)
                         LabeledContent("已下載歌曲", value: "\(offline.tracks.count) 首")
                         if let song = offline.activeSong {
                             LabeledContent("目前下載", value: song.title)
@@ -184,7 +196,7 @@ private struct IOSSettingsDetails: View {
                     } header: {
                         Text("下載")
                     } footer: {
-                        Text("目前僅支援前景手動下載，一次一首，單首上限 200 MB。可能消耗行動數據；不支援自動下載、Wi-Fi 限制或下載品質設定。")
+                        Text("限制開啟後，解析音源及下載都不使用行動數據或 iOS 判定為計費的網路，並允許其他非計費網路（不只 Wi-Fi）。設定只影響之後開始的下載，變更不會中斷目前下載。若無允許的網路可能失敗，請稍後重試。一次只能前景下載一首，單首上限 200 MB；不支援自動下載或下載品質設定。")
                     }
                 }
                 if category == .playback {
@@ -270,6 +282,11 @@ private struct IOSSettingsDetails: View {
                 }
                 if category == .appearance {
                 Section {
+                    Picker("外觀模式", selection: $colorScheme) {
+                        Text("跟隨系統").tag("system")
+                        Text("淺色").tag("light")
+                        Text("深色").tag("dark")
+                    }
                     Toggle("播放頁動態封面", isOn: $foregroundMotion)
                 } header: {
                     Text("外觀")

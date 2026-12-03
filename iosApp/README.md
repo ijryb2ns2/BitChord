@@ -411,5 +411,21 @@ macOS/Xcode to run.
 Settings include a category search and a Downloads category linking to the
 existing offline manager. Search matches category names and keywords, not each
 individual setting. Download is still foreground/manual only; there are no
-Wi-Fi-only, quality, background or automatic download controls. No Xcode build
+strict Wi-Fi-only, quality, background or automatic download controls. No Xcode build
 or device test has been performed for these settings changes.
+
+
+Settings → 下載 offers an optional network restriction for new downloads:
+both the stream-URL request and file transfer use URLSession configurations
+that disallow cellular and networks iOS classifies as expensive. This allows
+other non-expensive networks such as Ethernet; it is not a strict Wi-Fi-only
+interface check, and the system's network classification may differ from the
+user's billing plan. Changing the setting does not alter an in-progress download.
+With no allowed network a download may fail and must be retried manually. The
+setting does not restrict browsing, playback, artwork or lyrics traffic.
+
+Settings → 外觀 adds system/light/dark appearance, saved locally and applied
+to the app. A synthetic configuration test is available via
+`iosApp/tests/run-download-policy-tests.sh` on macOS/Xcode. It has not been run;
+real Wi-Fi/cellular transitions, VPNs, redirects, cancellation, and appearance
+on iPhone/iPad still need device tests.
