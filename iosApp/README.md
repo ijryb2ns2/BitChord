@@ -241,3 +241,12 @@ YouTube. Network calls and stream validation have timeouts, but OS/network
 behavior, late playback failures, and third-party service compatibility require
 real-device testing. Do not enter addon URLs containing secrets in logs or
 share them with others.
+
+## Experimental repeat controls
+
+Now Playing cycles through repeat off, repeat queue and repeat one. Repeat one
+replays the current player item without crossfading; repeat queue advances from
+the last queue item back to the first using ordinary loading (no wraparound
+crossfade). Stop-after-current-track takes precedence over repeating. The
+setting persists but the queue itself does not. This has not been built or
+tested on a device, including interruptions and stream expiry.

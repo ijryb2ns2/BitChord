@@ -12,6 +12,18 @@ final class PlayerManager: ObservableObject {
         var label: String { self == .smooth ? "Smooth" : "Linear" }
     }
 
+    enum RepeatMode: String, CaseIterable {
+        case off, all, one
+
+        var label: String {
+            switch self {
+            case .off: return "Repeat off"
+            case .all: return "Repeat queue"
+            case .one: return "Repeat one"
+            }
+        }
+    }
+
     private struct PairSettings: Codable {
         let enabled: Bool
         let seconds: Double
@@ -31,6 +43,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var queue: [Song] = []
     @Published private(set) var currentIndex = -1
     @Published private(set) var isPlaying = false
+    @Published private(set) var repeatMode = RepeatMode(rawValue: UserDefaults.standard.string(forKey: "playback.repeat") ?? "") ?? .off
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var currentTime: Double = 0
@@ -252,8 +265,21 @@ final class PlayerManager: ObservableObject {
         pause()
     }
 
+    func cycleRepeatMode() {
+        guard !isSwitchingVideo, !isAddonSwitching else { return }
+        switch repeatMode {
+        case .off: repeatMode = .all
+        case .all: repeatMode = .one
+        case .one: repeatMode = .off
+        }
+        UserDefaults.standard.set(repeatMode.rawValue, forKey: "playback.repeat")
+        cancelMix()
+        prepareNext()
+    }
+
     func play() {
         guard player.currentItem != nil else { return }
+        if duration > 0, currentTime >= duration - 0.05 { player.seek(to: .zero) }
         player.play()
         if isMixing { standby.play(); standby.rate = beatRate }
         isPlaying = true
@@ -270,14 +296,16 @@ final class PlayerManager: ObservableObject {
     func togglePlayPause() { isPlaying ? pause() : play() }
 
     func next() {
-        guard nextSong != nil else { return }
-        currentIndex += 1
+        if nextSong != nil { currentIndex += 1 }
+        else if repeatMode == .all, !queue.isEmpty { currentIndex = 0 }
+        else { return }
         loadCurrent()
     }
 
     func previous() {
-        guard currentIndex > 0 else { return }
-        currentIndex -= 1
+        if currentIndex > 0 { currentIndex -= 1 }
+        else if repeatMode == .all, !queue.isEmpty { currentIndex = queue.count - 1 }
+        else { return }
         loadCurrent()
     }
 
@@ -508,7 +536,7 @@ final class PlayerManager: ObservableObject {
         beatSyncStatus = beatSyncEnabled ? "Analyzing full tracks…" : "Off"
         generation += 1
         let token = generation
-        guard !sleepAfterCurrentTrack, mixEnabled, let song = nextSong, player.currentItem != nil else { return }
+        guard !sleepAfterCurrentTrack, repeatMode != .one, mixEnabled, let song = nextSong, player.currentItem != nil else { return }
         preparationTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -590,13 +618,28 @@ final class PlayerManager: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] note in
             Task { @MainActor [weak self] in
                 guard let self, let item = note.object as? AVPlayerItem, item === self.player.currentItem else { return }
+                self.checkSleepTimer()
+                guard self.isPlaying else { return }
                 if self.sleepAfterCurrentTrack {
                     self.sleepAfterCurrentTrack = false
                     self.cancelMix()
                     self.pause()
                 }
+                else if self.repeatMode == .one {
+                    self.cancelMix()
+                    self.currentTime = 0
+                    self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
+                        Task { @MainActor [weak self, weak item] in
+                            guard let self, let item, self.player.currentItem === item,
+                                  self.repeatMode == .one, self.isPlaying else { return }
+                            if finished { self.player.play() }
+                            else { self.isPlaying = false; self.updateNowPlaying() }
+                        }
+                    }
+                    self.updateNowPlaying()
+                }
                 else if self.isMixing && !self.waitingForIncoming { self.finishMix() }
-                else if self.nextSong != nil { self.next() }
+                else if self.nextSong != nil || (self.repeatMode == .all && !self.queue.isEmpty) { self.next() }
                 else { self.isPlaying = false; self.updateNowPlaying() }
             }
         }
@@ -617,7 +660,7 @@ final class PlayerManager: ObservableObject {
             standbyReady = false
             beatSyncStatus = "Beat missed — normal playback"
         }
-        if !isMixing, !isSwitchingVideo, !isAddonSwitching, !sleepAfterCurrentTrack, mixEnabled, standbyReady, nextSong != nil,
+        if !isMixing, !isSwitchingVideo, !isAddonSwitching, !sleepAfterCurrentTrack, repeatMode != .one, mixEnabled, standbyReady, nextSong != nil,
            seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)

@@ -532,6 +532,11 @@ struct NowPlayingView: View {
                 }
                 .font(.title)
 
+                Button { player.cycleRepeatMode() } label: {
+                    Label(player.repeatMode.label, systemImage: player.repeatMode == .one ? "repeat.1" : "repeat")
+                }
+                .disabled(player.isSwitchingVideo || player.isAddonSwitching)
+
                 SongOptionsMenu(song: song)
 
                 Button { player.toggleVideoMode() } label: {
