@@ -71,28 +71,75 @@ enum WaveformAnalyzer {
     }
 }
 
-/// Coarse onset-period estimate from a 12-second amplitude envelope. It is
-/// deliberately conservative: weak or irregular rhythms return nil. This is
-/// not a downbeat detector and must not be presented as an exact beat grid.
-struct BeatEstimate {
+/// Whole-track energy/onset analysis. This estimates rhythm and energy changes,
+/// not semantic labels such as verse, chorus, vocals, or musical key.
+struct TrackAnalysis {
     let bpm: Double
     let phaseSeconds: Double
-    let segmentStart: Double
+    let confidence: Double
+    let duration: Double
+    let energyChanges: [Double]
 
-    static func analyze(url: URL, tail: Bool) async throws -> BeatEstimate? {
+    static func analyze(url: URL) async throws -> TrackAnalysis? {
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration).seconds
-        guard duration.isFinite, duration >= 8 else { return nil }
-        let peaks = try await WaveformAnalyzer.analyze(url: url, tail: tail)
-        let interval = min(12, duration) / Double(peaks.count)
-        var onset = [Double](repeating: 0, count: peaks.count)
-        for i in 1..<peaks.count {
-            onset[i] = max(0, Double(peaks[i] - peaks[i - 1]))
+        // Bound battery, memory, and traffic; incomplete reads are never called full analysis.
+        guard duration.isFinite, duration >= 15, duration <= 600,
+              let track = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
+        let rate = 22050
+        let hop = 441 // 20 ms
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: rate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { return nil }
+        reader.add(output)
+        guard reader.startReading() else { return nil }
+        var levels: [Double] = []
+        levels.reserveCapacity(Int(duration * 50) + 1)
+        var sum = 0.0, samples = 0, totalSamples = 0
+        while let buffer = output.copyNextSampleBuffer() {
+            if Task.isCancelled { reader.cancelReading(); throw CancellationError() }
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            let bytes = CMBlockBufferGetDataLength(block)
+            guard bytes > 1 else { continue }
+            var pcm = [Int16](repeating: 0, count: bytes / MemoryLayout<Int16>.size)
+            let copied = pcm.withUnsafeMutableBytes { bytes in
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes.count, destination: bytes.baseAddress!)
+            }
+            guard copied == kCMBlockBufferNoErr else { reader.cancelReading(); return nil }
+            for sample in pcm {
+                let x = Double(sample) / 32768
+                sum += x * x
+                samples += 1
+                totalSamples += 1
+                if samples == hop {
+                    levels.append(sqrt(sum / Double(samples)))
+                    sum = 0; samples = 0
+                }
+            }
+            CMSampleBufferInvalidate(buffer)
         }
+        guard reader.status == .completed, Double(totalSamples) / Double(rate) >= duration * 0.95,
+              levels.count >= 750 else { return nil }
+        return estimate(levels: levels, frameSeconds: Double(hop) / Double(rate), duration: duration)
+    }
+
+    static func estimate(levels: [Double], frameSeconds: Double, duration: Double) -> TrackAnalysis? {
+        guard frameSeconds > 0, levels.count >= 100 else { return nil }
+        var onset = [Double](repeating: 0, count: levels.count)
+        for i in 1..<levels.count { onset[i] = max(0, levels[i] - levels[i - 1]) }
         let mean = onset.reduce(0, +) / Double(onset.count)
-        guard mean > 0.005 else { return nil }
-        let minLag = max(2, Int((60.0 / 180.0 / interval).rounded(.up)))
-        let maxLag = min(onset.count / 3, Int((60.0 / 75.0 / interval).rounded(.down)))
+        guard mean > 0.0005 else { return nil }
+        let minLag = max(2, Int((60 / 180 / frameSeconds).rounded(.up)))
+        let maxLag = min(onset.count / 3, Int((60 / 75 / frameSeconds).rounded(.down)))
         guard minLag <= maxLag else { return nil }
         func correlation(_ lag: Int) -> Double {
             var dot = 0.0, left = 0.0, right = 0.0
@@ -100,33 +147,50 @@ struct BeatEstimate {
                 let a = onset[i] - mean, b = onset[i - lag] - mean
                 dot += a * b; left += a * a; right += b * b
             }
-            let denominator = sqrt(left * right)
-            return denominator > 0 ? dot / denominator : 0
+            let d = sqrt(left * right)
+            return d > 0 ? dot / d : 0
         }
-        let best = (minLag...maxLag).max { correlation($0) < correlation($1) }!
-        let confidence = correlation(best)
-        guard confidence > 0.35 else { return nil }
-        var offset = 0.0
-        if best > minLag, best < maxLag {
-            let a = correlation(best - 1), b = confidence, c = correlation(best + 1)
-            let denominator = a - 2 * b + c
-            if abs(denominator) > 0.0001 { offset = min(0.5, max(-0.5, 0.5 * (a - c) / denominator)) }
+        let bestLag = (minLag...maxLag).max { correlation($0) < correlation($1) }!
+        let confidence = correlation(bestLag)
+        guard confidence >= 0.2 else { return nil }
+        var adjustment = 0.0
+        if bestLag > minLag, bestLag < maxLag {
+            let a = correlation(bestLag - 1), b = confidence, c = correlation(bestLag + 1)
+            let d = a - 2 * b + c
+            if abs(d) > 0.00001 { adjustment = min(0.5, max(-0.5, 0.5 * (a - c) / d)) }
         }
-        let period = (Double(best) + offset) * interval
-        guard period > 0 else { return nil }
-        // Choose a phase by summing onset strength at repeated beat intervals.
-        var bestPhase = 0.0, bestScore = -Double.infinity
-        for i in 0..<best {
-            let phase = Double(i) * interval
-            var score = 0.0, t = phase
-            while t < Double(onset.count) * interval {
-                let index = min(onset.count - 1, Int((t / interval).rounded()))
-                score += onset[index]
+        let period = (Double(bestLag) + adjustment) * frameSeconds
+        guard period.isFinite, period > 0 else { return nil }
+        // Estimate phase within the first minute to limit drift from tempo changes.
+        let phaseFrames = min(onset.count, Int(60 / frameSeconds))
+        var phase = 0.0, bestScore = -Double.infinity
+        for i in 0..<bestLag {
+            var score = 0.0, t = Double(i) * frameSeconds
+            while t < Double(phaseFrames) * frameSeconds {
+                score += onset[min(phaseFrames - 1, Int((t / frameSeconds).rounded()))]
                 t += period
             }
-            if score > bestScore { bestScore = score; bestPhase = phase }
+            if score > bestScore { bestScore = score; phase = Double(i) * frameSeconds }
         }
-        return BeatEstimate(bpm: 60 / period, phaseSeconds: bestPhase,
-                            segmentStart: tail ? max(0, duration - min(12, duration)) : 0)
+        // Compare neighbouring 4-second energy blocks. These are candidate
+        // changes, not proof of phrase or verse boundaries.
+        let blockSize = max(1, Int(4 / frameSeconds))
+        var blocks: [Double] = []
+        var start = 0
+        while start + blockSize <= levels.count {
+            blocks.append(levels[start..<(start + blockSize)].reduce(0, +) / Double(blockSize))
+            start += blockSize
+        }
+        var changes: [Double] = []
+        if blocks.count >= 2 {
+            for i in 1..<blocks.count {
+                let scale = max(max(blocks[i], blocks[i - 1]), 0.001)
+                if abs(blocks[i] - blocks[i - 1]) / scale >= 0.3 {
+                    changes.append(Double(i * blockSize) * frameSeconds)
+                }
+            }
+        }
+        return TrackAnalysis(bpm: 60 / period, phaseSeconds: phase,
+                             confidence: confidence, duration: duration, energyChanges: changes)
     }
 }

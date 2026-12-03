@@ -46,8 +46,8 @@ on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
 Android AutoMix or the pictured waveform editor: it has no key detection, EQ,
-effects or audio preview. Experimental BPM sync estimates beats from short
-audio segments and may fall back to an ordinary fade. Waveform markers can select the
+effects or audio preview. Experimental BPM sync attempts whole-track rhythm and energy analysis
+and may fall back to an ordinary fade. Waveform markers can select the
 current fade start and next song start within the displayed segments. The editor
 attempts to decode and display short waveform segments; protected or unsupported
 remote streams may show an unavailable message. Pair settings are
@@ -100,16 +100,18 @@ advancement. Cue timing, remote stream access and transitions need device testin
 
 ## Experimental BPM synchronization
 
-Enable **Automatic BPM sync** for the current track pair and save. It estimates
-rhythm from short audio segments, seeks to an estimated incoming beat, and uses
-at most 8% speed adjustment during the fade. Manually selected cue points take
-precedence and disable automatic sync for that pair. If analysis is unavailable,
-confidence is low, tempos differ too much, or seeking fails, it falls back to a
-normal transition. This approximate method is not Android AutoMix, can identify
-half/double tempo incorrectly, and is not sample-accurate. Playback returns to
-normal speed after the fade. The feature requires Xcode and real-device tests,
-including buffering, interruptions, and streams that cannot be decoded.
-
+Enable **Automatic BPM sync** for the current track pair and save. The app
+attempts to decode both complete tracks (15 seconds to 10 minutes each), using
+20 ms energy windows to estimate BPM, phase, and coarse energy changes. It
+prefers a nearby energy change and adjusts the next track's speed by at most
+8% during the fade. Analysis uses network data and battery, and long tracks,
+protected or unsupported streams, partial decoding, uncertain rhythm, late
+results, and unsuccessful seeking fall back to regular playback. Manual cue
+points take precedence. These energy changes are not semantic sections such as
+verse, chorus or a vocal-free passage; a single global BPM/phase does not track
+tempo drift. The algorithm can make mistakes and is not a port of the Android
+AutoMix ML pipeline. Device testing with real tracks and interruptions is still
+required; this does not guarantee Spotify-equivalent transitions.
 ## Experimental Apple Music motion artwork
 
 Now Playing attempts to find Apple Music motion artwork for an exact matching

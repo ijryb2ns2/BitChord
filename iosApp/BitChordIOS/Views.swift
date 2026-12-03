@@ -260,7 +260,7 @@ struct TransitionSettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Toggle("Automatic BPM sync (experimental)", isOn: $beatSync)
                             .disabled(!enabled)
-                        Text("Estimates beats from short audio segments and slightly changes the next track’s speed. Manual cue points take precedence. If analysis or seeking fails, normal playback is used.")
+                        Text("Attempts to analyze both full tracks (up to 10 minutes each), estimate beats and energy changes, and adjust the next track’s speed. Manual cue points take precedence. If analysis or seeking fails, normal playback is used. This can consume data and battery.")
                             .font(.caption).foregroundStyle(.secondary)
                         Text(player.beatSyncStatus).font(.caption).foregroundStyle(.secondary)
                     }

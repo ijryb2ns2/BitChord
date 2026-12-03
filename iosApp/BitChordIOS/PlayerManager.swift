@@ -53,6 +53,7 @@ final class PlayerManager: ObservableObject {
     private var observer: Any?
     private var endObserver: NSObjectProtocol?
     private var standbyStatus: NSKeyValueObservation?
+    private var preparationTask: Task<Void, Never>?
     private let client = InnerTubeClient.shared
     private var generation = 0
     private var loadGeneration = 0
@@ -161,6 +162,8 @@ final class PlayerManager: ObservableObject {
     }
 
     private func cancelMix() {
+        preparationTask?.cancel()
+        preparationTask = nil
         isMixing = false
         standby.pause()
         standby.volume = 1
@@ -208,6 +211,8 @@ final class PlayerManager: ObservableObject {
     }
 
     private func prepareNext() {
+        preparationTask?.cancel()
+        preparationTask = nil
         // Pre-resolve, but never replace the current track if resolution fails.
         standbyStatus = nil
         standbyReady = false
@@ -216,42 +221,50 @@ final class PlayerManager: ObservableObject {
         beatStart = nil
         beatIncomingStart = nil
         beatRate = 1
-        beatSyncStatus = beatSyncEnabled ? "Analyzing beats…" : "Off"
+        beatSyncStatus = beatSyncEnabled ? "Analyzing full tracks…" : "Off"
         generation += 1
         let token = generation
         guard mixEnabled, let song = nextSong, player.currentItem != nil else { return }
-        Task { [weak self] in
+        preparationTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let url = try await self.client.streamURL(videoId: song.id)
-                guard self.generation == token else { return }
+                guard self.generation == token, !Task.isCancelled else { return }
                 // Manual cue points take precedence over automatic alignment.
                 if self.beatSyncEnabled, self.outgoingCue == nil, self.incomingCue == nil,
                    let currentURL = (self.player.currentItem?.asset as? AVURLAsset)?.url {
                     do {
-                        async let outgoing = BeatEstimate.analyze(url: currentURL, tail: true)
-                        async let incoming = BeatEstimate.analyze(url: url, tail: false)
+                        async let outgoing = TrackAnalysis.analyze(url: currentURL)
+                        async let incoming = TrackAnalysis.analyze(url: url)
                         let (a, b) = try await (outgoing, incoming)
-                        guard self.generation == token else { return }
+                        guard self.generation == token, !Task.isCancelled else { return }
                         if let a, let b {
                             let ratio = a.bpm / b.bpm
                             let length = self.player.currentItem?.duration.seconds ?? 0
                             if ratio.isFinite, (0.92...1.08).contains(ratio), length.isFinite, length > 0 {
                                 let period = 60 / a.bpm
                                 let desired = max(0, length - self.mixSeconds)
-                                let origin = a.segmentStart + a.phaseSeconds
-                                let start = origin + ceil((desired - origin) / period) * period
-                                if start >= 0, start < length - 0.25 {
+                                // Prefer a nearby energy change, but never skip more
+                                // than 8 seconds or schedule a transition in the past.
+                                let candidates = a.energyChanges.filter {
+                                    abs($0 - desired) <= 8 && $0 >= self.currentTime + 2 && $0 <= length - 2
+                                }
+                                let preferred = candidates.min { abs($0 - desired) < abs($1 - desired) } ?? desired
+                                let start = a.phaseSeconds + ceil((preferred - a.phaseSeconds) / period) * period
+                                let incomingPeriod = 60 / b.bpm
+                                let entryChange = b.energyChanges.first { $0 >= 1 && $0 <= min(8, b.duration - 2) } ?? 0
+                                let entry = b.phaseSeconds + ceil((entryChange - b.phaseSeconds) / incomingPeriod) * incomingPeriod
+                                if start >= self.currentTime + 1, start < length - 0.25, entry >= 0, entry < b.duration - 0.25 {
                                     self.beatStart = start
-                                    self.beatIncomingStart = b.phaseSeconds
+                                    self.beatIncomingStart = entry
                                     self.beatRate = Float(ratio)
-                                    self.beatSyncStatus = "Estimated \(Int(a.bpm.rounded())) / \(Int(b.bpm.rounded())) BPM"
+                                    self.beatSyncStatus = "Full-track estimate: \(Int(a.bpm.rounded())) / \(Int(b.bpm.rounded())) BPM"
                                 }
                             }
                         }
                     } catch { /* An unreadable stream falls back to ordinary fade. */ }
                 }
-                guard self.generation == token else { return }
+                guard self.generation == token, !Task.isCancelled else { return }
                 if self.beatSyncEnabled, self.beatStart == nil {
                     self.beatSyncStatus = (self.outgoingCue != nil || self.incomingCue != nil)
                         ? "Manual cue points — BPM sync bypassed" : "Unavailable — normal fade"
