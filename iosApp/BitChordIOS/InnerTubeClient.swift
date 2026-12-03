@@ -40,21 +40,39 @@ final class InnerTubeClient {
     // MARK: - Search
 
     enum SearchFilter: String, CaseIterable, Identifiable {
-        case all, songs, videos
+        case all, songs, videos, albums, artists, playlists
         var id: String { rawValue }
         var label: String {
-            switch self { case .all: return "全部"; case .songs: return "歌曲"; case .videos: return "影片" }
+            switch self {
+            case .all: return "全部"; case .songs: return "歌曲"; case .videos: return "影片"
+            case .albums: return "專輯"; case .artists: return "歌手"; case .playlists: return "歌單"
+            }
         }
         var params: String? {
             switch self {
             case .all: return nil
             case .songs: return "EgWKAQIIAWoKEAkQChAFEAMQBA=="
             case .videos: return "EgWKAQIQAWoKEAkQChAFEAMQBA=="
+            case .albums: return "EgWKAQIYAWoKEAkQChAFEAMQBA=="
+            case .artists: return "EgWKAQIgAWoKEAkQChAFEAMQBA=="
+            case .playlists: return "EgWKAQIoAWoKEAkQChAFEAMQBA=="
             }
         }
     }
 
-    func search(query: String, filter: SearchFilter = .all) async throws -> [Song] {
+    struct BrowseItem: Identifiable, Hashable {
+        let id: String
+        let title: String
+        let subtitle: String
+        let thumbnailURL: URL?
+        let params: String?
+    }
+    struct BrowseContent {
+        let songs: [Song]
+        let items: [BrowseItem]
+    }
+
+    func search(query: String, filter: SearchFilter = .all) async throws -> BrowseContent {
         var body: [String: Any] = [
             "context": [
                 "client": [
@@ -68,7 +86,18 @@ final class InnerTubeClient {
         ]
         if let params = filter.params { body["params"] = params }
         let json = try await post(path: "search", body: body)
-        return Self.parseSearch(json)
+        return BrowseContent(songs: Self.parseSearch(json), items: Self.parseBrowseItems(json))
+    }
+
+    func browse(id: String, params: String? = nil) async throws -> BrowseContent {
+        var body: [String: Any] = [
+            "context": ["client": ["clientName": "WEB_REMIX", "clientVersion": webRemixVersion,
+                                    "hl": "en", "gl": "US"]],
+            "browseId": id
+        ]
+        if let params { body["params"] = params }
+        let json = try await post(path: "browse", body: body)
+        return BrowseContent(songs: Self.parseSearch(json), items: Self.parseBrowseItems(json))
     }
 
     // MARK: - Player
@@ -166,9 +195,57 @@ final class InnerTubeClient {
         return songs
     }
 
+    static func parseBrowseItems(_ json: [String: Any]) -> [BrowseItem] {
+        var items: [BrowseItem] = []
+        var seen = Set<String>()
+        func runs(_ value: Any?) -> String {
+            guard let text = value as? [String: Any] else { return "" }
+            if let simple = text["simpleText"] as? String { return simple }
+            return (text["runs"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
+        }
+        func parse(_ row: [String: Any], twoRow: Bool) -> BrowseItem? {
+            guard let endpoint = (row["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any],
+                  let id = endpoint["browseId"] as? String,
+                  id.hasPrefix("MPRE") || id.hasPrefix("UC") || id.hasPrefix("VL") || id.hasPrefix("PL") else { return nil }
+            let title: String
+            let subtitle: String
+            let thumbNode: [String: Any]?
+            if twoRow {
+                title = runs(row["title"])
+                subtitle = runs(row["subtitle"])
+                thumbNode = (row["thumbnailRenderer"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any]
+            } else {
+                let columns = row["flexColumns"] as? [[String: Any]] ?? []
+                func column(_ index: Int) -> String {
+                    guard columns.indices.contains(index),
+                          let wrapper = columns[index]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any] else { return "" }
+                    return runs(wrapper["text"])
+                }
+                title = column(0); subtitle = column(1)
+                thumbNode = (row["thumbnail"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any]
+            }
+            guard !title.isEmpty else { return nil }
+            let thumbnails = (thumbNode?["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
+            let url = (thumbnails?.last?["url"] as? String).flatMap(URL.init(string:))
+            return BrowseItem(id: id, title: title, subtitle: subtitle, thumbnailURL: url, params: endpoint["params"] as? String)
+        }
+        func walk(_ value: Any) {
+            if let object = value as? [String: Any] {
+                if let row = object["musicResponsiveListItemRenderer"] as? [String: Any],
+                   let item = parse(row, twoRow: false), seen.insert(item.id).inserted { items.append(item) }
+                if let row = object["musicTwoRowItemRenderer"] as? [String: Any],
+                   let item = parse(row, twoRow: true), seen.insert(item.id).inserted { items.append(item) }
+                for child in object.values { walk(child) }
+            } else if let array = value as? [Any] { for child in array { walk(child) } }
+        }
+        walk(json)
+        return items
+    }
+
     private static func parseResponsiveItem(_ item: [String: Any]) -> Song? {
         guard
             let row = item["musicResponsiveListItemRenderer"] as? [String: Any],
+            (row["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] == nil,
             let videoId = ((row["playlistItemData"] as? [String: Any])?["videoId"] as? String)
                 ?? (((row["navigationEndpoint"] as? [String: Any])?["watchEndpoint"] as? [String: Any])?["videoId"] as? String),
             let columns = row["flexColumns"] as? [[String: Any]],

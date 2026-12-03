@@ -9,6 +9,8 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
+            GuestHomeView()
+                .tabItem { Label("首頁", systemImage: "house") }
             SearchView()
                 .tabItem {
                     Label("Search", systemImage: "magnifyingglass")
@@ -234,10 +236,135 @@ struct GlobalSettingsView: View {
     }
 }
 
+struct BrowseItemRow: View {
+    let item: InnerTubeClient.BrowseItem
+    var body: some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: item.thumbnailURL) { image in
+                image.resizable().aspectRatio(contentMode: .fill)
+            } placeholder: { Color.gray.opacity(0.25) }
+            .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).lineLimit(2)
+                if !item.subtitle.isEmpty {
+                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+        }
+    }
+}
+
+private struct GuestBrowseContents: View {
+    let content: InnerTubeClient.BrowseContent
+    @EnvironmentObject private var player: PlayerManager
+    var body: some View {
+        if !content.items.isEmpty {
+            Section("專輯、歌手與歌單") {
+                ForEach(content.items) { item in
+                    NavigationLink { GuestBrowseView(item: item) } label: { BrowseItemRow(item: item) }
+                }
+            }
+        }
+        if !content.songs.isEmpty {
+            Section("歌曲") {
+                ForEach(content.songs) { song in
+                    HStack {
+                        Button { player.play(song, in: content.songs) } label: { SongRow(song: song) }
+                            .buttonStyle(.plain)
+                        SongOptionsMenu(song: song)
+                    }
+                }
+            }
+        }
+        if content.items.isEmpty && content.songs.isEmpty {
+            Text("目前沒有可顯示的項目。").foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct GuestHomeView: View {
+    @State private var content: InnerTubeClient.BrowseContent?
+    @State private var loading = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section { Text("訪客首頁；尚未登入，因此不是個人化推薦。")
+                    .font(.caption).foregroundStyle(.secondary) }
+                if loading { ProgressView("載入中…") }
+                if let errorMessage {
+                    Text(errorMessage).foregroundStyle(.secondary)
+                    Button("重試") { Task { await load() } }
+                }
+                if let content { GuestBrowseContents(content: content) }
+            }
+            .navigationTitle("首頁")
+            .task { if content == nil { await load() } }
+            .refreshable { await load() }
+        }
+    }
+
+    private func load() async {
+        guard !loading else { return }
+        loading = true; errorMessage = nil
+        defer { loading = false }
+        do {
+            let result = try await InnerTubeClient.shared.browse(id: "FEmusic_home")
+            guard !Task.isCancelled else { return }
+            content = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = "無法載入首頁：\(error.localizedDescription)"
+        }
+    }
+}
+
+struct GuestBrowseView: View {
+    let item: InnerTubeClient.BrowseItem
+    @State private var content: InnerTubeClient.BrowseContent?
+    @State private var loading = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            Section {
+                BrowseItemRow(item: item)
+                Text("訪客瀏覽：只顯示目前取得的頁面，可能包含推薦項目或缺少後續內容。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if loading { ProgressView("載入中…") }
+            if let errorMessage {
+                Text(errorMessage).foregroundStyle(.secondary)
+                Button("重試") { Task { await load() } }
+            }
+            if let content { GuestBrowseContents(content: content) }
+        }
+        .navigationTitle(item.title)
+        .task(id: item.id) { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        guard !loading else { return }
+        loading = true; errorMessage = nil
+        defer { loading = false }
+        do {
+            let result = try await InnerTubeClient.shared.browse(id: item.id, params: item.params)
+            guard !Task.isCancelled else { return }
+            content = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = "無法載入頁面：\(error.localizedDescription)"
+        }
+    }
+}
+
 struct SearchView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var query = ""
     @State private var results: [Song] = []
+    @State private var browseResults: [InnerTubeClient.BrowseItem] = []
     @State private var isSearching = false
     @State private var errorMessage: String?
     @State private var filter: InnerTubeClient.SearchFilter = .all
@@ -251,10 +378,17 @@ struct SearchView: View {
                     ForEach(InnerTubeClient.SearchFilter.allCases) { item in
                         Text(item.label).tag(item)
                     }
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.menu)
                 if let errorMessage {
                     Text(errorMessage)
                         .foregroundStyle(.red)
+                }
+                if !browseResults.isEmpty {
+                    Section("專輯、歌手與歌單") {
+                        ForEach(browseResults) { item in
+                            NavigationLink { GuestBrowseView(item: item) } label: { BrowseItemRow(item: item) }
+                        }
+                    }
                 }
                 ForEach(results) { song in
                     HStack {
@@ -286,17 +420,19 @@ struct SearchView: View {
         searchGeneration += 1
         let token = searchGeneration
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { results = []; isSearching = false; errorMessage = nil; return }
+        guard !q.isEmpty else { results = []; browseResults = []; isSearching = false; errorMessage = nil; return }
         let selected = filter
         isSearching = true
         errorMessage = nil
         results = []
+        browseResults = []
         searchTask = Task {
             do {
                 let found = try await InnerTubeClient.shared.search(query: q, filter: selected)
                 guard !Task.isCancelled, searchGeneration == token else { return }
-                results = found
-                if found.isEmpty { errorMessage = "找不到可播放的結果。" }
+                results = found.songs
+                browseResults = found.items
+                if found.songs.isEmpty && found.items.isEmpty { errorMessage = "找不到結果。" }
             } catch {
                 guard !Task.isCancelled, searchGeneration == token else { return }
                 errorMessage = error.localizedDescription

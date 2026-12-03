@@ -59,9 +59,9 @@ sample-accurate, especially while buffering.
 
 ## iPad layout status
 
-The prototype has search, a local library and now-playing screens; YouTube Music
-playlist, album and artist detail pages do not exist yet, so their artwork and navigation layout
-cannot be verified. Now Playing fills the available app window with an adaptive
+The prototype has a guest home feed, search, local library, now-playing and
+initial guest browse pages. The guest pages show only the data parsed from the
+first response; their artwork and navigation still require device validation. Now Playing fills the available app window with an adaptive
 background and larger artwork. Wide iPad windows use side-by-side artwork and
 controls; narrow windows and accessibility text sizes use a scrollable vertical
 layout. The tab bar and system controls remain available; this does not force
@@ -351,3 +351,17 @@ content. No automatic retry, background download, quality picker, addon
 download, metadata embedding or DRM support is implemented. This feature has
 not been compiled or tested on an iPhone/iPad; do not rely on it for offline
 travel until it has been tested in airplane mode.
+
+
+## Experimental guest browsing
+
+Home uses the unauthenticated YouTube Music home browse endpoint. Search can
+filter albums, artists and playlists, as well as tracks and videos. Initial
+browse pages show parsed songs and other browseable cards; tapping a song starts
+a queue from the songs parsed on that page. This is not a signed-in home or
+library, may include recommendations mixed with tracks, and does not yet load
+continuations, editing, account favorites, or guaranteed complete album/playlist
+track lists. Innertube is unofficial and can change or reject requests. Parser
+fixtures can be run on a Mac with `iosApp/tests/run-browse-tests.sh`; neither
+those tests nor the UI have been run here. Device, network, rotation and iPad
+Split View testing remain necessary.
