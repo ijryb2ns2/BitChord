@@ -296,3 +296,10 @@ removed. The history is saved separately from favorites and playlists, is not a
 count of listening time or a YouTube Music synced history, and does not download
 songs. The migration, playback observation, privacy switch, and deletion need
 Xcode and device testing, including crossfades and buffering.
+
+Local playlist details support renaming, moving and removing songs, playing in
+playlist order, and making a one-time shuffled playback queue. Shuffle does not
+change the saved playlist or create a persistent shuffle mode. Editing a
+playlist does not modify a queue already playing. Playlists remain device-only,
+are not downloaded audio, and are not synced. These editing and playback flows
+still require Xcode and device testing.

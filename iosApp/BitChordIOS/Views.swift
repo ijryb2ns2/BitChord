@@ -371,26 +371,71 @@ struct LocalPlaylistView: View {
     let id: UUID
     @EnvironmentObject private var library: LocalLibrary
     @EnvironmentObject private var player: PlayerManager
+    @State private var showRename = false
+    @State private var editedName = ""
+
     var body: some View {
         let playlist = library.playlists.first { $0.id == id }
         List {
             if let playlist {
                 if playlist.songs.isEmpty {
-                    Text("No songs yet. Use a song's menu to add it.").foregroundStyle(.secondary)
-                }
-                ForEach(playlist.songs) { song in
-                    HStack {
-                        Button { player.play(song, in: playlist.songs) } label: { SongRow(song: song) }
-                            .buttonStyle(.plain)
-                        SongOptionsMenu(song: song)
+                    Text("尚無歌曲。可從搜尋結果的選單加入。")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Section {
+                        HStack {
+                            Button { play(playlist.songs, shuffled: false) } label: {
+                                Label("全部播放", systemImage: "play.fill")
+                            }
+                            Spacer()
+                            Button { play(playlist.songs, shuffled: true) } label: {
+                                Label("隨機播放", systemImage: "shuffle")
+                            }
+                        }
                     }
                 }
-                .onDelete { library.removeSongs(at: $0, from: id) }
+                Section("歌曲") {
+                    ForEach(playlist.songs) { song in
+                        HStack {
+                            Button { player.play(song, in: playlist.songs) } label: { SongRow(song: song) }
+                                .buttonStyle(.plain)
+                            SongOptionsMenu(song: song)
+                        }
+                    }
+                    .onDelete { library.removeSongs(at: $0, from: id) }
+                    .onMove { library.moveSongs(from: $0, to: $1, in: id) }
+                }
+                Section {
+                    Text("隨機播放會為本次佇列產生隨機順序，不會改變歌單。歌單編輯也不會改變已建立的播放佇列。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             } else {
-                Text("This playlist no longer exists.").foregroundStyle(.secondary)
+                Text("這個歌單已不存在。").foregroundStyle(.secondary)
             }
         }
-        .navigationTitle(playlist?.name ?? "Playlist")
+        .navigationTitle(playlist?.name ?? "歌單")
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button("重新命名") {
+                    editedName = playlist?.name ?? ""
+                    showRename = true
+                }.disabled(!library.canEdit || playlist == nil)
+                EditButton().disabled(!library.canEdit || (playlist?.songs.isEmpty ?? true))
+            }
+        }
+        .alert("重新命名歌單", isPresented: $showRename) {
+            TextField("歌單名稱", text: $editedName)
+            Button("儲存") { library.renamePlaylist(id, to: editedName) }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("名稱不能是空白。")
+        }
+    }
+
+    private func play(_ songs: [Song], shuffled: Bool) {
+        let queue = shuffled ? songs.shuffled() : songs
+        guard let first = queue.first else { return }
+        player.play(first, in: queue)
     }
 }
 

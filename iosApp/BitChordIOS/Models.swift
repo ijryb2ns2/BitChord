@@ -110,6 +110,28 @@ final class LocalLibrary: ObservableObject {
         save()
     }
 
+    func renamePlaylist(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canEdit, !trimmed.isEmpty,
+              let index = playlists.firstIndex(where: { $0.id == id }) else { return }
+        playlists[index].name = trimmed
+        save()
+    }
+
+    func moveSongs(from offsets: IndexSet, to destination: Int, in id: UUID) {
+        guard canEdit, let index = playlists.firstIndex(where: { $0.id == id }) else { return }
+        let count = playlists[index].songs.count
+        guard !offsets.isEmpty, (0...count).contains(destination),
+              offsets.allSatisfy({ $0 >= 0 && $0 < count }) else { return }
+        var songs = playlists[index].songs
+        let moved = offsets.map { songs[$0] }
+        for offset in offsets.sorted(by: >) { songs.remove(at: offset) }
+        let adjusted = destination - offsets.filter { $0 < destination }.count
+        songs.insert(contentsOf: moved, at: adjusted)
+        playlists[index].songs = songs
+        save()
+    }
+
     func deletePlaylists(at offsets: IndexSet) {
         guard canEdit else { return }
         for index in offsets.sorted(by: >) where playlists.indices.contains(index) {
