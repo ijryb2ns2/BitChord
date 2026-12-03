@@ -19,3 +19,33 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+  ios-unsigned:
+    name: iOS IPA (unsigned)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned iOS app
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/BitChordIOS.xcodeproj \
+            -scheme BitChordIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/ios-derived-data" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package unsigned IPA
+        script: |
+          set -eu
+          APP="$CM_BUILD_DIR/ios-derived-data/Build/Products/Release-iphoneos/BitChordIOS.app"
+          test -d "$APP"
+          mkdir -p "$CM_BUILD_DIR/ios-package/Payload" "$CM_BUILD_DIR/build/ios/ipa"
+          cp -R "$APP" "$CM_BUILD_DIR/ios-package/Payload/"
+          cd "$CM_BUILD_DIR/ios-package"
+          zip -qry "$CM_BUILD_DIR/build/ios/ipa/BitChord-unsigned.ipa" Payload
+    artifacts:
+      - build/ios/ipa/*.ipa
