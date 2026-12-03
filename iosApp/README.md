@@ -181,7 +181,19 @@ The Now Playing Lyrics button searches LRCLIB when opened, sending the current
 song title and artist to that service. It displays line-synced LRC when an exact
 normalized title/artist match is found (and duration is within 10 seconds if
 known), otherwise plain lyrics if available. Tap a timed line to seek. Matches
-may be missing or incorrect, and no word-by-word timing, translations, provider
-selection, or offline lyrics are implemented. LRCLIB is a third-party service;
+may be missing or incorrect, and no word-by-word timing, provider selection, or offline lyrics are implemented. LRCLIB is a third-party service;
 network availability and matching vary. This has not been compiled or tested on
 a device.
+
+
+### Traditional Chinese lyrics translation
+
+Opening lyrics automatically attempts a Traditional Chinese translation of each
+nonempty line. The original stays visible, with timed lyrics retaining their
+original timestamps. Use the translation button to turn this off or retry.
+Lyric text is sent to Google's unofficial translation endpoint, like Android;
+only enabling/opening lyrics starts these requests. Requests run over the
+network, with repeated lines reused during the request. Rate limits, missing
+lyrics, connectivity and third-party service changes can prevent or partially
+prevent translation; the original remains visible. No translation is guaranteed
+for every track. This code has not been built or tested on a device.

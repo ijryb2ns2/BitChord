@@ -815,6 +815,57 @@ private enum LocalLyrics {
     }
 }
 
+// Like Android, translate on demand using Google's unofficial endpoint.
+// Translate distinct lines independently so a reordered/removed separator can
+// never attach one lyric's translation to another lyric's timestamp.
+private enum TraditionalChineseLyrics {
+    static func translateLine(_ text: String) async throws -> String {
+        let fields = [("client", "dict-chrome-ex"), ("sl", "auto"),
+                      ("tl", "zh-TW"), ("dt", "t"), ("q", text)]
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        let body = fields.map { key, value in
+            "\(key)=\(value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")"
+        }.joined(separator: "&")
+        var request = URLRequest(url: URL(string: "https://translate.googleapis.com/translate_a/single")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("BitChord iOS", forHTTPHeaderField: "User-Agent")
+        request.httpBody = body.data(using: .utf8)
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let root = try JSONSerialization.jsonObject(with: data) as? [Any],
+              let chunks = root.first as? [Any] else { throw URLError(.badServerResponse) }
+        let result = chunks.compactMap { ($0 as? [Any])?.first as? String }.joined()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !result.isEmpty else { throw URLError(.cannotParseResponse) }
+        return result
+    }
+
+    static func translate(_ lines: [String]) async -> [String?] {
+        var unique: [String] = []
+        var seen = Set<String>()
+        for line in lines where !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if seen.insert(line).inserted { unique.append(line) }
+        }
+        var answers: [String: String] = [:]
+        // Keep concurrency low and reuse repeated chorus lines.
+        for start in stride(from: 0, to: unique.count, by: 3) {
+            if Task.isCancelled { break }
+            let batch = Array(unique[start..<min(start + 3, unique.count)])
+            await withTaskGroup(of: (String, String?).self) { group in
+                for line in batch {
+                    group.addTask { (line, try? await translateLine(line)) }
+                }
+                for await (line, result) in group {
+                    if let result { answers[line] = result }
+                }
+            }
+        }
+        return lines.map { answers[$0] }
+    }
+}
+
 private struct LyricsView: View {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.dismiss) private var dismiss
@@ -822,6 +873,20 @@ private struct LyricsView: View {
     @State private var lines: [TimedLyric] = []
     @State private var loading = false
     @State private var message: String?
+    @State private var translationEnabled = true
+    @State private var translationRevision = 0
+    @State private var translatedLines: [String?] = []
+    @State private var translating = false
+    @State private var translationMessage: String?
+
+    private var sourceLines: [String] {
+        if !lines.isEmpty { return lines.map { $0.text } }
+        return (record?.plainLyrics ?? "").components(separatedBy: .newlines)
+    }
+    private func translation(at index: Int) -> String? {
+        guard translationEnabled, translatedLines.indices.contains(index) else { return nil }
+        return translatedLines[index]
+    }
 
     private var activeIndex: Int? {
         lines.indices.last { lines[$0].time <= player.currentTime }
@@ -840,10 +905,15 @@ private struct LyricsView: View {
                             LazyVStack(alignment: .leading, spacing: 20) {
                                 ForEach(lines.indices, id: \.self) { index in
                                     Button { player.seek(to: lines[index].time) } label: {
-                                        Text(lines[index].text.isEmpty ? "♪" : lines[index].text)
-                                            .font(.title3.weight(index == activeIndex ? .bold : .regular))
-                                            .foregroundStyle(index == activeIndex ? Color.primary : Color.secondary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            Text(lines[index].text.isEmpty ? "♪" : lines[index].text)
+                                                .font(.title3.weight(index == activeIndex ? .bold : .regular))
+                                            if let translated = translation(at: index) {
+                                                Text(translated).font(.subheadline)
+                                            }
+                                        }
+                                        .foregroundStyle(index == activeIndex ? Color.primary : Color.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     }
                                     .buttonStyle(.plain)
                                     .id(index)
@@ -858,18 +928,48 @@ private struct LyricsView: View {
                         }
                     }
                 } else if let text = record?.plainLyrics, !text.isEmpty {
-                    ScrollView { Text(text).frame(maxWidth: .infinity, alignment: .leading).padding() }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 14) {
+                            ForEach(sourceLines.indices, id: \.self) { index in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(sourceLines[index].isEmpty ? " " : sourceLines[index])
+                                    if let translated = translation(at: index) {
+                                        Text(translated).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }.padding()
+                    }
                 } else {
                     Text("No lyrics found.").foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Lyrics · LRCLIB")
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 3) {
+                    if translating { Text("Translating to Traditional Chinese…") }
+                    if let translationMessage { Text(translationMessage) }
+                    Text("Lyrics sent to Google Translate when translation is on.")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).padding(8)
+                .frame(maxWidth: .infinity).background(.regularMaterial)
+            }
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(translationEnabled ? "翻譯：開" : "翻譯：關") {
+                        translationEnabled.toggle()
+                        translationRevision += 1
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task(id: player.currentSong?.id) {
                 record = nil
                 lines = []
+                translatedLines = []
+                translationMessage = nil
+                translationRevision += 1
                 message = nil
                 loading = false
                 guard let song = player.currentSong else { return }
@@ -879,6 +979,7 @@ private struct LyricsView: View {
                     guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
                     record = result
                     lines = LocalLyrics.parse(result?.syncedLyrics ?? "")
+                    translationRevision += 1
                     if result?.instrumental == true && lines.isEmpty && (result?.plainLyrics ?? "").isEmpty {
                         message = "This track is marked instrumental."
                     }
@@ -887,6 +988,22 @@ private struct LyricsView: View {
                     message = "Lyrics could not be loaded. Check your connection and try again."
                 }
                 loading = false
+            }
+            .task(id: translationRevision) {
+                translating = false
+                translationMessage = nil
+                guard translationEnabled, record != nil else { return }
+                let input = sourceLines
+                guard input.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return }
+                translatedLines = []
+                translating = true
+                let output = await TraditionalChineseLyrics.translate(input)
+                guard !Task.isCancelled else { return }
+                translatedLines = output
+                translating = false
+                if zip(input, output).contains(where: { !$0.0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.1 == nil }) {
+                    translationMessage = "Some lines could not be translated. Original lyrics remain available."
+                }
             }
         }
     }
