@@ -196,6 +196,8 @@ struct TransitionSettingsView: View {
     @State private var curve: PlayerManager.FadeCurve = .smooth
     @State private var currentID: String?
     @State private var nextID: String?
+    @State private var outgoingCue: Double?
+    @State private var incomingCue: Double?
 
     var body: some View {
         NavigationStack {
@@ -206,9 +208,19 @@ struct TransitionSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
 
                     transitionTrack(player.currentSong, label: "CURRENT TRACK", symbol: "arrow.up.right")
-                    WaveformPreview(song: player.currentSong, tail: true, color: .orange)
+                    WaveformPreview(song: player.currentSong, tail: true, color: .orange,
+                                    position: $outgoingCue,
+                                    defaultPosition: max(0, 1 - seconds / max(0.25, min(12, player.duration > 0 ? player.duration : 12))),
+                                    editable: enabled)
+                    Text("Drag the marker to choose where the transition starts.")
+                        .font(.caption).foregroundStyle(.secondary)
                     transitionTrack(player.nextSong, label: "NEXT TRACK", symbol: "arrow.down.right")
-                    WaveformPreview(song: player.nextSong, tail: false, color: .cyan)
+                    WaveformPreview(song: player.nextSong, tail: false, color: .cyan,
+                                    position: $incomingCue, defaultPosition: 0, editable: enabled)
+                    Text("Drag the marker to choose where the next song starts.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Reset cue points") { outgoingCue = nil; incomingCue = nil }
+                        .font(.caption).disabled(!enabled)
                     Text("Volume curve").font(.headline)
                     TransitionCurveDiagram(curve: curve, enabled: enabled)
                         .frame(height: 180)
@@ -240,7 +252,7 @@ struct TransitionSettingsView: View {
                         }
                         Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
                     }
-                    Text("Waveforms show up to 12 seconds of audio, when the stream can be decoded. Beat matching, EQ, effects and audio preview are not available yet. If the next track is not ready, normal playback is used.")
+                    Text("Waveforms show up to 12 seconds of audio when decoding is supported. The fade may be shortened if the current song ends. Beat matching, EQ, effects and audio preview are not available yet. If the next track is not ready or seeking fails, normal playback is used.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 600)
@@ -254,7 +266,7 @@ struct TransitionSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if let currentID, let nextID {
-                            player.saveMix(enabled: enabled, seconds: seconds, curve: curve, currentID: currentID, nextID: nextID)
+                            player.saveMix(enabled: enabled, seconds: seconds, curve: curve, outgoingCue: outgoingCue, incomingCue: incomingCue, currentID: currentID, nextID: nextID)
                             dismiss()
                         }
                     }
@@ -267,6 +279,8 @@ struct TransitionSettingsView: View {
                 enabled = player.mixEnabled
                 seconds = player.mixSeconds
                 curve = player.mixCurve
+                outgoingCue = player.outgoingCue
+                incomingCue = player.incomingCue
             }
         }
     }
@@ -340,6 +354,9 @@ struct WaveformPreview: View {
     let song: Song?
     let tail: Bool
     let color: Color
+    @Binding var position: Double?
+    let defaultPosition: Double
+    let editable: Bool
     @State private var peaks: [Float] = []
     @State private var loading = false
     @State private var unavailable = false
@@ -366,7 +383,35 @@ struct WaveformPreview: View {
                         context.stroke(line, with: .color(color), lineWidth: max(1, step * 0.7))
                     }
                 }
-                .accessibilityLabel(tail ? "Current song ending waveform" : "Next song beginning waveform")
+                .overlay {
+                    GeometryReader { geometry in
+                        let x = min(max(0, CGFloat(position ?? defaultPosition)), 1) * geometry.size.width
+                        Rectangle().fill(Color.green).frame(width: 3)
+                            .position(x: x, y: geometry.size.height / 2)
+                    }
+                    .allowsHitTesting(false)
+                }
+                .overlay {
+                    GeometryReader { geometry in
+                        Color.clear.contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                                guard editable, geometry.size.width > 0 else { return }
+                                position = min(1, max(0, Double(value.location.x / geometry.size.width)))
+                            })
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tail ? "Current song transition start" : "Next song start")
+                .accessibilityValue("\(Int((position ?? defaultPosition) * 100)) percent")
+                .accessibilityAdjustableAction { direction in
+                    guard editable else { return }
+                    let current = position ?? defaultPosition
+                    switch direction {
+                    case .increment: position = min(1, current + 0.05)
+                    case .decrement: position = max(0, current - 0.05)
+                    @unknown default: break
+                    }
+                }
             }
         }
         .frame(height: 74)

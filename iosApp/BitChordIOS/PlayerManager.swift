@@ -15,6 +15,8 @@ final class PlayerManager: ObservableObject {
         let enabled: Bool
         let seconds: Double
         let curve: FadeCurve
+        let outgoingCue: Double?
+        let incomingCue: Double?
     }
 
     private let pairSettingsKey = "mix.pairSettings.v1"
@@ -37,6 +39,8 @@ final class PlayerManager: ObservableObject {
         let saved = UserDefaults.standard.double(forKey: "mix.seconds")
         return (2...12).contains(saved) ? saved : 6
     }()
+    @Published private(set) var outgoingCue: Double?
+    @Published private(set) var incomingCue: Double?
     @Published private(set) var mixCurve = FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
 
     private var player = AVPlayer()
@@ -79,13 +83,17 @@ final class PlayerManager: ObservableObject {
         let seconds = saved?.seconds ?? ((2...12).contains(defaultSeconds) ? defaultSeconds : 6)
         mixSeconds = seconds.isFinite ? min(12, max(2, seconds)) : 6
         mixCurve = saved?.curve ?? FadeCurve(rawValue: UserDefaults.standard.string(forKey: "mix.curve") ?? "") ?? .smooth
+        outgoingCue = saved?.outgoingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
+        incomingCue = saved?.incomingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
     }
 
-    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, currentID: String, nextID: String) {
+    func saveMix(enabled: Bool, seconds: Double, curve: FadeCurve, outgoingCue: Double?, incomingCue: Double?, currentID: String, nextID: String) {
         // The queue can change while the editor is open. Never apply edits to a different pair.
         guard currentSong?.id == currentID, nextSong?.id == nextID, seconds.isFinite else { return }
         cancelMix()
-        let settings = PairSettings(enabled: enabled, seconds: min(12, max(2, seconds)), curve: curve)
+        let settings = PairSettings(enabled: enabled, seconds: min(12, max(2, seconds)), curve: curve,
+                                    outgoingCue: outgoingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil },
+                                    incomingCue: incomingCue.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil })
         pairSettings[pairKey(currentID, nextID)] = settings
         if let data = try? JSONEncoder().encode(pairSettings) {
             UserDefaults.standard.set(data, forKey: pairSettingsKey)
@@ -200,7 +208,20 @@ final class PlayerManager: ObservableObject {
                     let ready = item.status == .readyToPlay
                     Task { @MainActor [weak self] in
                         guard let self, self.generation == token else { return }
-                        self.standbyReady = ready
+                        guard ready else { self.standbyReady = false; return }
+                        let requestedCue = self.incomingCue ?? 0
+                        guard requestedCue > 0 else { self.standbyReady = true; return }
+                        let length = item.duration.seconds
+                        // Without a known duration the selected cue cannot be positioned safely.
+                        guard length.isFinite, length > 0 else { self.standbyReady = false; return }
+                        let target = min(max(0, length - 0.25), min(12, length) * requestedCue)
+                        self.standbyReady = false
+                        self.standby.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+                            Task { @MainActor [weak self] in
+                                guard let self, self.generation == token, self.standby.currentItem === item else { return }
+                                self.standbyReady = finished
+                            }
+                        }
                     }
                 }
             } catch {
@@ -229,8 +250,11 @@ final class PlayerManager: ObservableObject {
         let length = player.currentItem?.duration.seconds ?? 0
         duration = length.isFinite && length > 0 ? length : 0
         guard isPlaying, duration > 0 else { return }
+        let automaticStart = max(0, duration - mixSeconds)
+        let windowLength = min(12, duration)
+        let manualStart = outgoingCue.map { min(max(0, duration - 0.25), duration - windowLength + windowLength * $0) }
         if !isMixing, mixEnabled, standbyReady, nextSong != nil,
-           seconds >= max(0, duration - mixSeconds), seconds < duration {
+           seconds >= (manualStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)
             guard mixLength > 0 else { return }

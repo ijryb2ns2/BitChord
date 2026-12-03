@@ -46,7 +46,8 @@ on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
 Android AutoMix or the pictured waveform editor: it has no BPM/key detection,
-beat alignment, editable waveform, EQ, effects or audio preview. The editor
+beat alignment, EQ, effects or audio preview. Waveform markers can select the
+current fade start and next song start within the displayed segments. The editor
 attempts to decode and display short waveform segments; protected or unsupported
 remote streams may show an unavailable message. Pair settings are
 keyed by track IDs, so repeated occurrences of the same pair share settings. Two-player audio, interruptions, remote controls, and background
@@ -91,3 +92,7 @@ GitHub Actions workflow, the first Codemagic run must verify compilation.
 
 The transition editor also shows a diagram of the selected volume curves and
 the current and next track. The diagram is not a waveform, and changes are saved for the currently selected song pair.
+
+Cue-point markers require successfully decoded waveforms. Playback seeks the next
+stream before transitioning; an unsupported or failed seek falls back to normal
+advancement. Cue timing, remote stream access and transitions need device testing.
