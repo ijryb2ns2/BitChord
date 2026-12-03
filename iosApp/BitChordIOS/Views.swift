@@ -4,17 +4,22 @@ import AVKit
 import UIKit
 
 struct ContentView: View {
+    @StateObject private var library = LocalLibrary()
+
     var body: some View {
         TabView {
             SearchView()
                 .tabItem {
                     Label("Search", systemImage: "magnifyingglass")
                 }
+            LibraryView()
+                .tabItem { Label("Library", systemImage: "music.note.list") }
             NowPlayingView()
                 .tabItem {
                     Label("Now Playing", systemImage: "play.circle")
                 }
         }
+        .environmentObject(library)
     }
 }
 
@@ -38,19 +43,7 @@ struct SearchView: View {
                             SongRow(song: song)
                         }
                         .buttonStyle(.plain)
-                        Menu {
-                            Button { player.enqueue(song, playNext: true) } label: {
-                                Label("Play next", systemImage: "text.insert")
-                            }
-                            Button { player.enqueue(song, playNext: false) } label: {
-                                Label("Add to queue", systemImage: "text.badge.plus")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .padding(8)
-                        }
-                        .disabled(player.isMixing || player.isSwitchingVideo)
-                        .accessibilityLabel("Queue options for \(song.title)")
+                        SongOptionsMenu(song: song)
                     }
                 }
             }
@@ -78,6 +71,143 @@ struct SearchView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// Actions shared by search, the local library and the player.
+struct SongOptionsMenu: View {
+    let song: Song
+    @EnvironmentObject private var player: PlayerManager
+    @EnvironmentObject private var library: LocalLibrary
+
+    var body: some View {
+        Menu {
+            Button { player.enqueue(song, playNext: true) } label: {
+                Label("Play next", systemImage: "text.insert")
+            }.disabled(player.isMixing || player.isSwitchingVideo)
+            Button { player.enqueue(song, playNext: false) } label: {
+                Label("Add to queue", systemImage: "text.badge.plus")
+            }.disabled(player.isMixing || player.isSwitchingVideo)
+            Button { library.toggleFavorite(song) } label: {
+                Label(library.isFavorite(song) ? "Remove from favorites" : "Add to favorites",
+                      systemImage: library.isFavorite(song) ? "heart.slash" : "heart")
+            }.disabled(!library.canEdit)
+            if !library.playlists.isEmpty {
+                Menu("Add to local playlist") {
+                    ForEach(library.playlists) { playlist in
+                        Button(playlist.name) { library.add(song, to: playlist.id) }
+                            .disabled(!library.canEdit || playlist.songs.contains { $0.id == song.id })
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").padding(8)
+        }
+        .accessibilityLabel("Options for \(song.title)")
+    }
+}
+
+struct LibraryView: View {
+    @EnvironmentObject private var library: LocalLibrary
+    @State private var creatingPlaylist = false
+    @State private var playlistName = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let error = library.storageError {
+                    Text(error).foregroundStyle(.red)
+                }
+                Section {
+                    NavigationLink {
+                        LocalFavoritesView()
+                    } label: {
+                        Label("Favorites (\(library.favorites.count))", systemImage: "heart")
+                    }
+                }
+                Section("Local playlists") {
+                    if library.playlists.isEmpty {
+                        Text("Create a playlist, then add songs from search.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(library.playlists) { playlist in
+                        NavigationLink {
+                            LocalPlaylistView(id: playlist.id)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(playlist.name)
+                                Text("\(playlist.songs.count) songs")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { library.deletePlaylists(at: $0) }
+                }
+                Section {
+                    Text("Stored on this device only. Not synced with YouTube Music.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { playlistName = ""; creatingPlaylist = true } label: {
+                        Label("New playlist", systemImage: "plus")
+                    }.disabled(!library.canEdit)
+                }
+            }
+            .alert("New local playlist", isPresented: $creatingPlaylist) {
+                TextField("Name", text: $playlistName)
+                Button("Create") { library.createPlaylist(playlistName) }
+                Button("Cancel", role: .cancel) { }
+            }
+        }
+    }
+}
+
+struct LocalFavoritesView: View {
+    @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var player: PlayerManager
+    var body: some View {
+        List {
+            if library.favorites.isEmpty {
+                Text("No favorites yet. Add songs from search.").foregroundStyle(.secondary)
+            }
+            ForEach(library.favorites) { song in
+                HStack {
+                    Button { player.play(song, in: library.favorites) } label: { SongRow(song: song) }
+                        .buttonStyle(.plain)
+                    SongOptionsMenu(song: song)
+                }
+            }
+        }.navigationTitle("Favorites")
+    }
+}
+
+struct LocalPlaylistView: View {
+    let id: UUID
+    @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var player: PlayerManager
+    var body: some View {
+        let playlist = library.playlists.first { $0.id == id }
+        List {
+            if let playlist {
+                if playlist.songs.isEmpty {
+                    Text("No songs yet. Use a song's menu to add it.").foregroundStyle(.secondary)
+                }
+                ForEach(playlist.songs) { song in
+                    HStack {
+                        Button { player.play(song, in: playlist.songs) } label: { SongRow(song: song) }
+                            .buttonStyle(.plain)
+                        SongOptionsMenu(song: song)
+                    }
+                }
+                .onDelete { library.removeSongs(at: $0, from: id) }
+            } else {
+                Text("This playlist no longer exists.").foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(playlist?.name ?? "Playlist")
     }
 }
 
@@ -234,6 +364,8 @@ struct NowPlayingView: View {
                     }
                 }
                 .font(.title)
+
+                SongOptionsMenu(song: song)
 
                 Button { player.toggleVideoMode() } label: {
                     Label(player.isSwitchingVideo ? "Switching…" : (player.isVideoMode ? "Switch to audio" : "Show video"),

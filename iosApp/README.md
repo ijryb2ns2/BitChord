@@ -2,7 +2,7 @@
 
 This is an independent SwiftUI prototype, not a port of the full Android app.
 It includes a guest YouTube Music search screen, an experimental stream resolver,
-and basic AVPlayer controls. Sign-in, library, downloads, lyrics, AutoMix, USB
+and basic AVPlayer controls. Sign-in, synced YouTube Music library, downloads, lyrics, Android AutoMix, USB
 bit-perfect output and the Android playback stack are not ported. Basic automatic queue advancement is experimental.
 
 **Status:** neither the Xcode build nor the app has been tested on macOS or an
@@ -57,8 +57,8 @@ sample-accurate, especially while buffering.
 
 ## iPad layout status
 
-The prototype has search and now-playing screens only; playlist, album and
-artist detail pages do not exist yet, so their artwork and navigation layout
+The prototype has search, a local library and now-playing screens; YouTube Music
+playlist, album and artist detail pages do not exist yet, so their artwork and navigation layout
 cannot be verified. Now Playing uses aspect-fit artwork and a scrollable,
 width-limited layout rather than cropping its artwork. Test on iPad simulators
 and devices in portrait and landscape, including Split View, large Dynamic Type,
@@ -161,3 +161,16 @@ or reordered, including duplicate tracks. Changing the next song cancels and
 re-prepares the experimental transition; editing is disabled while a transition
 or video switch is in progress. The queue is in memory only and is not a synced
 playlist. This UI and playback behavior still need Xcode and device testing.
+
+
+## Device-only library
+
+The Library tab stores local favorites and user-created playlists in app data.
+Use a song's options menu in Search, Now Playing or Library to favorite it or
+add it to a local playlist. Open a playlist to play its songs; swipe to remove
+songs or delete a playlist. Duplicate songs are not added to the same playlist.
+These are metadata references, not downloaded audio: playback still needs a
+network connection. They do not sync with YouTube Music, other devices, or
+Android, and uninstalling the app can remove them. If saved data cannot be
+decoded, editing is disabled rather than overwriting it. This feature has not
+been compiled or tested on a device.
