@@ -42,7 +42,7 @@ bundle ID, and run on an iOS 16+ device. No third-party Swift packages are used.
 
 ## Experimental transition settings
 
-In Now Playing, open **Edit transition** to enable a 2–12 second
+In Now Playing, open the song’s **⋯ → AutoMix／編輯轉場（實驗性）** to enable a 2–12 second
 volume crossfade and choose a linear or equal-power curve. Pair settings persist
 on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
@@ -393,7 +393,7 @@ settings layouts and features have not yet been ported. The iOS layout has not
 been compiled or tested on devices.
 
 The player now groups transport, favorite, lyrics and queue controls in a more
-Android-like layout; other actions remain in its menu. Search filters use
+Android-like layout; other actions are in the ⋯ menu beside the song title. Search filters use
 horizontal chips and settings are grouped into supported categories. Shuffle is
 a one-time rearrangement of upcoming tracks, not Android's persistent shuffle
 mode. These are UI adaptations using existing iOS functionality, not full Android

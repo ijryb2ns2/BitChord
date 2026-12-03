@@ -213,7 +213,7 @@ private struct IOSSettingsDetails: View {
                 } header: {
                     Text("轉場預設值")
                 } footer: {
-                    Text("只影響沒有儲存個別設定的歌曲組合；波形接點與 BPM 同步仍在播放頁的 Edit transition 設定。")
+                    Text("只影響沒有儲存個別設定的歌曲組合；波形接點與 BPM 同步仍在播放頁歌名旁的 ⋯ → AutoMix／編輯轉場設定。")
                 }
 
                 }
@@ -1109,6 +1109,7 @@ struct SleepTimerView: View {
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var library: LocalLibrary
+    @EnvironmentObject private var offline: OfflineStore
     @State private var showMixSettings = false
     @State private var showQueue = false
     @State private var showLyrics = false
@@ -1202,7 +1203,7 @@ struct NowPlayingView: View {
                 }
                 .disabled(!library.canEdit)
                 .accessibilityLabel(library.isFavorite(song) ? "移除本機收藏" : "加入本機收藏")
-                SongOptionsMenu(song: song)
+                playerOptions(song: song)
             }
             VStack(spacing: 2) {
                 Slider(value: Binding(
@@ -1247,35 +1248,6 @@ struct NowPlayingView: View {
                 Button { showLyrics = true } label: { Label("歌詞", systemImage: "text.quote") }
                 Spacer()
                 Button { showQueue = true } label: { Label("佇列", systemImage: "text.line.first.and.arrowtriangle.forward") }
-                Spacer()
-                Menu {
-                    Button { showMixSettings = true } label: { Label("編輯轉場", systemImage: "slider.horizontal.3") }
-                    Button { showSleepTimer = true } label: { Label("睡眠定時器", systemImage: "moon.zzz") }
-                    Button { showAddon = true } label: { Label("Addon 音源", systemImage: "waveform.badge.magnifyingglass") }
-                        .disabled(player.isLoading || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
-                    Button { player.toggleVideoMode() } label: {
-                        Label(player.isVideoMode ? "切換至音訊" : "顯示影片", systemImage: player.isVideoMode ? "music.note" : "video")
-                    }.disabled(player.isLoading || player.isSwitchingVideo || player.isMixing || player.isAddonSwitching)
-                    Menu("播放速度") {
-                        ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in
-                            Button { player.setPlaybackSpeed(speed) } label: {
-                                if speed == player.playbackSpeed { Label(String(format: "%g×", speed), systemImage: "checkmark") }
-                                else { Text(String(format: "%g×", speed)) }
-                            }
-                        }
-                    }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
-                    Menu("變速時的音高") {
-                        Button { player.setPitchFollowsSpeed(false) } label: {
-                            if !player.pitchFollowsSpeed { Label("保持音高", systemImage: "checkmark") } else { Text("保持音高") }
-                        }
-                        Button { player.setPitchFollowsSpeed(true) } label: {
-                            if player.pitchFollowsSpeed { Label("音高隨速度變化", systemImage: "checkmark") } else { Text("音高隨速度變化") }
-                        }
-                    }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
-                    if player.addonSourceInfo != nil {
-                        Button("回到 YouTube 音源（重新播放）") { player.restoreYouTubeStream() }
-                    }
-                } label: { Label("更多", systemImage: "ellipsis") }
             }.font(.subheadline)
             if player.playbackSpeed != 1 {
                 Text("\(String(format: "%g×", player.playbackSpeed))：自動轉場暫停")
@@ -1293,6 +1265,66 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showSleepTimer) { SleepTimerView() }
         .sheet(isPresented: $showAddon) { AddonLookupView() }
         .sheet(isPresented: $showMixSettings) { TransitionSettingsView() }
+    }
+
+    private func playerOptions(song: Song) -> some View {
+        Menu {
+            Button { player.enqueue(song, playNext: true) } label: {
+                Label("接下來播放", systemImage: "text.insert")
+            }.disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+            Button { player.enqueue(song, playNext: false) } label: {
+                Label("加入佇列", systemImage: "text.badge.plus")
+            }.disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+            if offline.localURL(for: song) == nil {
+                Button { offline.download(song) } label: {
+                    Label("下載供離線播放", systemImage: "arrow.down.circle")
+                }.disabled(offline.activeSong != nil)
+            } else {
+                Label("已下載", systemImage: "checkmark.circle")
+            }
+            Button { library.toggleFavorite(song) } label: {
+                Label(library.isFavorite(song) ? "移除收藏" : "加入收藏",
+                      systemImage: library.isFavorite(song) ? "heart.slash" : "heart")
+            }.disabled(!library.canEdit)
+            if !library.playlists.isEmpty {
+                Menu("加入本機歌單") {
+                    ForEach(library.playlists) { playlist in
+                        Button(playlist.name) { library.add(song, to: playlist.id) }
+                            .disabled(!library.canEdit || playlist.songs.contains { $0.id == song.id })
+                    }
+                }
+            }
+            Divider()
+            Button { showMixSettings = true } label: { Label("AutoMix／編輯轉場（實驗性）", systemImage: "slider.horizontal.3") }
+            Button { showSleepTimer = true } label: { Label("睡眠定時器", systemImage: "moon.zzz") }
+            Button { showAddon = true } label: { Label("Addon 音源", systemImage: "waveform.badge.magnifyingglass") }
+                .disabled(player.isLoading || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+            Button { player.toggleVideoMode() } label: {
+                Label(player.isVideoMode ? "切換至音訊" : "顯示影片", systemImage: player.isVideoMode ? "music.note" : "video")
+            }.disabled(player.isLoading || player.isSwitchingVideo || player.isMixing || player.isAddonSwitching)
+            Menu("播放速度") {
+                ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in
+                    Button { player.setPlaybackSpeed(speed) } label: {
+                        if speed == player.playbackSpeed { Label(String(format: "%g×", speed), systemImage: "checkmark") }
+                        else { Text(String(format: "%g×", speed)) }
+                    }
+                }
+            }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
+            Menu("變速時的音高") {
+                Button { player.setPitchFollowsSpeed(false) } label: {
+                    if !player.pitchFollowsSpeed { Label("保持音高", systemImage: "checkmark") } else { Text("保持音高") }
+                }
+                Button { player.setPitchFollowsSpeed(true) } label: {
+                    if player.pitchFollowsSpeed { Label("音高隨速度變化", systemImage: "checkmark") } else { Text("音高隨速度變化") }
+                }
+            }.disabled(player.isSwitchingVideo || player.isAddonSwitching)
+            if player.addonSourceInfo != nil {
+                Button("回到 YouTube 音源（重新播放）") { player.restoreYouTubeStream() }
+            }
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("歌曲與播放選項")
     }
 
     private func timeText(_ seconds: Double) -> String {
