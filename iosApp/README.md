@@ -1,0 +1,62 @@
+# BitChord for iOS (experimental)
+
+This is an independent SwiftUI prototype, not a port of the full Android app.
+It includes a guest YouTube Music search screen, an experimental stream resolver,
+and basic AVPlayer controls. Sign-in, library, downloads, lyrics, AutoMix, USB
+bit-perfect output and the Android playback stack are not ported. Basic automatic queue advancement is experimental.
+
+**Status:** neither the Xcode build nor the app has been tested on macOS or an
+actual iPhone. The unofficial Innertube API may change or require credentials,
+proof tokens, or signature deciphering. Many tracks may not play; streams with
+no directly usable MP4 URL are reported as unavailable. This prototype does not
+provide feature parity or guarantee App Store acceptance. Background audio and
+remote controls need device testing as well.
+
+## Codemagic development IPA
+
+1. Commit and push this branch, add the repository to Codemagic, and scan the
+   branch for `codemagic.yaml`.
+2. Create an Apple Developer App ID with a unique bundle identifier you own.
+   Replace `com.music.bitchord.ios` in **both** `codemagic.yaml` and the Debug
+   and Release build settings in `iosApp/BitChordIOS.xcodeproj/project.pbxproj`.
+3. In Codemagic team settings, upload or fetch an Apple Development certificate
+   **with its private key** and a matching development provisioning profile.
+   The profile must include the target device's UDID. See the [Codemagic iOS
+   signing guide](https://docs.codemagic.io/yaml-quick-start/building-a-native-ios-app/).
+4. Run **iOS IPA (development)**. If archive and signing succeed, download
+   `build/ios/ipa/*.ipa` from build artifacts. This workflow does not upload
+   to TestFlight. TestFlight requires an App Store distribution profile and
+   certificate and an `app_store` distribution workflow instead.
+
+The current environment has no Xcode, so the first Codemagic run is necessary
+to verify compilation, signing, exporting, and runtime behaviour. A paid Apple
+Developer Program membership is normally needed for Codemagic provisioning;
+free personal-team signing is not the workflow configured here.
+
+## Local build
+
+On macOS, open `BitChordIOS.xcodeproj` in Xcode, select a team and a unique
+bundle ID, and run on an iOS 16+ device. No third-party Swift packages are used.
+
+## Experimental transition settings
+
+In Now Playing, open **Edit transition** to enable a global 2–12 second
+volume crossfade and choose a linear or equal-power curve. Settings persist
+on the device. The next stream is prepared in advance; if it is unavailable
+or not ready, playback falls back to normal advancement. Seeking or changing
+settings cancels an in-progress crossfade. This is an initial prototype, not
+Android AutoMix or the pictured waveform editor: it has no BPM/key detection,
+beat alignment, editable waveform, EQ, effects, per-transition settings or
+preview. Two-player audio, interruptions, remote controls, and background
+behaviour require testing on an iPhone; crossfades are not guaranteed to be
+sample-accurate, especially while buffering.
+
+## iPad layout status
+
+The prototype has search and now-playing screens only; playlist, album and
+artist detail pages do not exist yet, so their artwork and navigation layout
+cannot be verified. Now Playing uses aspect-fit artwork and a scrollable,
+width-limited layout rather than cropping its artwork. Test on iPad simulators
+and devices in portrait and landscape, including Split View, large Dynamic Type,
+and safe-area/navigation-bar insets. Future detail pages should use adaptive
+artwork sizing and verify that important content is not hidden or cropped.
