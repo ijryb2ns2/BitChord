@@ -206,6 +206,10 @@ struct TransitionSettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
 
                     transitionTrack(player.currentSong, label: "CURRENT TRACK", symbol: "arrow.up.right")
+                    WaveformPreview(song: player.currentSong, tail: true, color: .orange)
+                    transitionTrack(player.nextSong, label: "NEXT TRACK", symbol: "arrow.down.right")
+                    WaveformPreview(song: player.nextSong, tail: false, color: .cyan)
+                    Text("Volume curve").font(.headline)
                     TransitionCurveDiagram(curve: curve, enabled: enabled)
                         .frame(height: 180)
                         .accessibilityLabel("Volume curve diagram. Current track fades out; next track fades in.")
@@ -215,8 +219,6 @@ struct TransitionSettingsView: View {
                         Label("Next", systemImage: "circle.fill").foregroundStyle(.cyan)
                     }
                     .font(.caption)
-                    transitionTrack(player.nextSong, label: "NEXT TRACK", symbol: "arrow.down.right")
-
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Transition style").font(.headline)
                         Picker("Transition style", selection: $curve) {
@@ -238,7 +240,7 @@ struct TransitionSettingsView: View {
                         }
                         Slider(value: $seconds, in: 2...12, step: 1).disabled(!enabled)
                     }
-                    Text("The chart shows volume, not the audio waveform. Beat matching, EQ, effects and preview are not available yet. If the next track is not ready, normal playback is used.")
+                    Text("Waveforms show up to 12 seconds of audio, when the stream can be decoded. Beat matching, EQ, effects and audio preview are not available yet. If the next track is not ready, normal playback is used.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: 600)
@@ -329,5 +331,61 @@ struct TransitionCurveDiagram: View {
         }
         .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
         .opacity(enabled ? 1 : 0.45)
+    }
+}
+
+
+/// Waveform extraction may fail for protected or non-seekable streams.
+struct WaveformPreview: View {
+    let song: Song?
+    let tail: Bool
+    let color: Color
+    @State private var peaks: [Float] = []
+    @State private var loading = false
+    @State private var unavailable = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.1))
+            if loading {
+                ProgressView("Analyzing audio…").font(.caption)
+            } else if unavailable || song == nil {
+                Text(song == nil ? "No track" : "Waveform unavailable for this stream")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).padding(8)
+            } else {
+                Canvas { context, size in
+                    guard !peaks.isEmpty else { return }
+                    let step = size.width / CGFloat(peaks.count)
+                    for (index, peak) in peaks.enumerated() {
+                        let height = max(1, CGFloat(peak) * (size.height - 8))
+                        let x = CGFloat(index) * step + step / 2
+                        var line = Path()
+                        line.move(to: CGPoint(x: x, y: (size.height - height) / 2))
+                        line.addLine(to: CGPoint(x: x, y: (size.height + height) / 2))
+                        context.stroke(line, with: .color(color), lineWidth: max(1, step * 0.7))
+                    }
+                }
+                .accessibilityLabel(tail ? "Current song ending waveform" : "Next song beginning waveform")
+            }
+        }
+        .frame(height: 74)
+        .task(id: song?.id) {
+            peaks = []
+            unavailable = false
+            guard let song else { loading = false; return }
+            loading = true
+            do {
+                let url = try await InnerTubeClient.shared.streamURL(videoId: song.id)
+                let values = try await WaveformAnalyzer.analyze(url: url, tail: tail)
+                try Task.checkCancellation()
+                peaks = values
+                loading = false
+            } catch is CancellationError {
+                // A new task will reset the view for the new song.
+            } catch {
+                if !Task.isCancelled { unavailable = true; loading = false }
+            }
+        }
     }
 }

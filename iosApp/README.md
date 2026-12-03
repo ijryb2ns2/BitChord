@@ -46,7 +46,9 @@ on the device. The next stream is prepared in advance; if it is unavailable
 or not ready, playback falls back to normal advancement. Seeking or changing
 settings cancels an in-progress crossfade. This is an initial prototype, not
 Android AutoMix or the pictured waveform editor: it has no BPM/key detection,
-beat alignment, editable waveform, EQ, effects or preview. Pair settings are
+beat alignment, editable waveform, EQ, effects or audio preview. The editor
+attempts to decode and display short waveform segments; protected or unsupported
+remote streams may show an unavailable message. Pair settings are
 keyed by track IDs, so repeated occurrences of the same pair share settings. Two-player audio, interruptions, remote controls, and background
 behaviour require testing on an iPhone; crossfades are not guaranteed to be
 sample-accurate, especially while buffering.
