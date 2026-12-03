@@ -100,6 +100,75 @@ final class InnerTubeClient {
         return BrowseContent(songs: Self.parseSearch(json), items: Self.parseBrowseItems(json))
     }
 
+    struct ExploreSection: Identifiable {
+        let title: String
+        let items: [ExploreGenre]
+        var id: String { title }
+    }
+
+    struct ExploreGenre: Identifiable {
+        let title: String
+        let browseID: String
+        let params: String?
+        var id: String { browseID + "|" + (params ?? "") }
+        var browseItem: BrowseItem {
+            BrowseItem(id: browseID, title: title, subtitle: "", thumbnailURL: nil, params: params)
+        }
+    }
+
+    /// Android's Explore page uses the moods-and-genres grid, not the home feed.
+    func explore() async throws -> [ExploreSection] {
+        let body: [String: Any] = [
+            "context": ["client": ["clientName": "WEB_REMIX", "clientVersion": webRemixVersion,
+                                    "hl": "en", "gl": "US"]],
+            "browseId": "FEmusic_moods_and_genres"
+        ]
+        return Self.parseExplore(try await post(path: "browse", body: body))
+    }
+
+    static func parseExplore(_ json: [String: Any]) -> [ExploreSection] {
+        func text(_ value: Any?) -> String {
+            guard let node = value as? [String: Any] else { return "" }
+            if let simple = node["simpleText"] as? String { return simple }
+            return (node["runs"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }.joined()
+        }
+        let contents = json["contents"] as? [String: Any]
+        let single = contents?["singleColumnBrowseResultsRenderer"] as? [String: Any]
+        let tabs = single?["tabs"] as? [[String: Any]] ?? []
+        let tab = tabs.first?["tabRenderer"] as? [String: Any]
+        let tabContent = tab?["content"] as? [String: Any]
+        let list = tabContent?["sectionListRenderer"] as? [String: Any]
+        let sections = list?["contents"] as? [[String: Any]] ?? []
+        var parsed: [ExploreSection] = []
+        for section in sections {
+            guard let grid = section["gridRenderer"] as? [String: Any] else { continue }
+            let header = (grid["header"] as? [String: Any])?["gridHeaderRenderer"] as? [String: Any]
+            let title = text(header?["title"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { continue }
+            var items: [ExploreGenre] = []
+            var seen = Set<String>()
+            for item in grid["items"] as? [[String: Any]] ?? [] {
+                guard let button = item["musicNavigationButtonRenderer"] as? [String: Any] else { continue }
+                let command = button["clickCommand"] as? [String: Any]
+                let navigation = button["navigationEndpoint"] as? [String: Any]
+                guard let endpoint = (command?["browseEndpoint"] as? [String: Any]) ?? (navigation?["browseEndpoint"] as? [String: Any]),
+                      let id = endpoint["browseId"] as? String, !id.isEmpty else { continue }
+                let label = text(button["buttonText"]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !label.isEmpty else { continue }
+                let genre = ExploreGenre(title: label, browseID: id, params: endpoint["params"] as? String)
+                if seen.insert(genre.id).inserted { items.append(genre) }
+            }
+            if !items.isEmpty { parsed.append(ExploreSection(title: title, items: items)) }
+        }
+        // Match Android's removal of "For you" and duplicated shortcut grids.
+        return parsed.enumerated().compactMap { index, section in
+            let laterIDs = Set(parsed.dropFirst(index + 1).flatMap { $0.items.map(\.id) })
+            guard section.title.caseInsensitiveCompare("For you") != .orderedSame,
+                  !section.items.contains(where: { laterIDs.contains($0.id) }) else { return nil }
+            return section
+        }
+    }
+
     // MARK: - Player
 
     func streamURL(videoId: String, video: Bool = false) async throws -> URL {

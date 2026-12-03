@@ -388,7 +388,7 @@ behavior and iPad layout need verification.
 The iOS shell now docks a mini-player above the navigation and opens the full
 player from it, with settings accessible from the home toolbar. This is an
 initial adaptation of Android's navigation, not a pixel-identical port: Android's
-Explore and Radio tabs, scroll-responsive glass bar, and many player, search and
+Radio tab, scroll-responsive glass bar, and many player, search and
 settings layouts and features have not yet been ported. The iOS layout has not
 been compiled or tested on devices.
 
@@ -398,3 +398,12 @@ horizontal chips and settings are grouped into supported categories. Shuffle is
 a one-time rearrangement of upcoming tracks, not Android's persistent shuffle
 mode. These are UI adaptations using existing iOS functionality, not full Android
 feature or visual parity; they still require an Xcode build and device testing.
+
+
+The Explore tab is an initial guest-only port of Android's moods-and-genres
+navigation. It loads the first grid from YouTube Music and passes category browse
+parameters through to the existing guest browser. Artwork, complete shelf
+structure, continuations, personalization and Android's full Explore behavior
+are not yet implemented. The endpoint and category pages may change or fail;
+synthetic parser fixtures are in `tests/BrowseParsingTests.swift` and require
+macOS/Xcode to run.

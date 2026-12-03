@@ -12,6 +12,8 @@ struct ContentView: View {
         TabView {
             GuestHomeView()
                 .tabItem { Label("首頁", systemImage: "house") }
+            ExploreView()
+                .tabItem { Label("探索", systemImage: "safari") }
             LibraryView()
                 .tabItem { Label("音樂庫", systemImage: "music.note.list") }
             SearchView()
@@ -410,6 +412,64 @@ struct GuestHomeView: View {
         } catch {
             guard !Task.isCancelled else { return }
             errorMessage = "無法載入首頁：\(error.localizedDescription)"
+        }
+    }
+}
+
+/// Guest version of Android's mood and genre Explore screen.
+struct ExploreView: View {
+    @State private var sections: [InnerTubeClient.ExploreSection] = []
+    @State private var loading = false
+    @State private var loaded = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("訪客探索：分類內容由 YouTube Music 提供，尚未個人化。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if loading { ProgressView("載入中…") }
+                if let errorMessage {
+                    Text(errorMessage).foregroundStyle(.secondary)
+                    Button("重試") { Task { await load() } }
+                }
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    Section(section.title) {
+                        ForEach(section.items) { genre in
+                            NavigationLink {
+                                GuestBrowseView(item: genre.browseItem)
+                            } label: {
+                                Label(genre.title, systemImage: "music.note")
+                            }
+                        }
+                    }
+                }
+                if loaded && sections.isEmpty && !loading && errorMessage == nil {
+                    Text("目前沒有可顯示的分類。")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("探索")
+            .task { if !loaded { await load() } }
+            .refreshable { await load() }
+        }
+    }
+
+    private func load() async {
+        guard !loading else { return }
+        loading = true
+        errorMessage = nil
+        defer { loading = false }
+        do {
+            let result = try await InnerTubeClient.shared.explore()
+            guard !Task.isCancelled else { return }
+            sections = result
+            loaded = true
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = "無法載入探索分類：\(error.localizedDescription)"
         }
     }
 }
