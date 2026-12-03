@@ -120,8 +120,14 @@ restrict this API; not every song has an animated cover. Search terms (song and
 artist) are sent to Apple. This feature has not been tested against the live
 Apple Music service or on an iPad.
 
-Lock Screen / Control Center receive the track's **static thumbnail** through
-`MPMediaItemArtwork`. Full animated lock-screen artwork like Apple Music is
-not implemented; public MediaPlayer static artwork is not a guarantee of that
-Apple Music-specific effect. Artwork downloading, background playback, and
-motion-video lifecycle require iOS device testing.
+Lock Screen / Control Center always receive a static thumbnail when available.
+On iOS/iPadOS 26 and newer the app also attempts to prepare a locally playable
+video and register it using Apple's animated artwork API. It checks the device's
+supported square/portrait artwork keys and only registers matching aspect ratios.
+If Apple artwork is unavailable, the remote HLS stream cannot be exported to a
+local MP4, or the system does not support that variant, the static image remains.
+The system decides when to animate (for example, Reduce Motion and Low Power
+Mode may show the still preview). The downloaded video is cached and old files
+are cleaned at a later launch. Apple Music lookup, HLS export, the actual lock
+screen layout on iPhone/iPad, and the whole feature require device testing; no
+animated lock-screen result is guaranteed.

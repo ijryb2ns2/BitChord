@@ -36,6 +36,7 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var currentTime: Double = 0
     @Published private(set) var duration: Double = 0
     @Published private(set) var isMixing = false
+    @Published private(set) var motionArtworkURL: URL?
     @Published private(set) var mixEnabled = UserDefaults.standard.bool(forKey: "mix.enabled")
     @Published private(set) var mixSeconds: Double = {
         let saved = UserDefaults.standard.double(forKey: "mix.seconds")
@@ -62,12 +63,16 @@ final class PlayerManager: ObservableObject {
     private var beatIncomingStart: Double?
     private var beatRate: Float = 1
     private var lockArtwork: MPMediaItemArtwork?
+    // Stored as Any so the app remains usable on iOS 16–25.
+    private var animatedSquare: Any?
+    private var animatedTall: Any?
     private var artworkGeneration = 0
 
     var currentSong: Song? { queue.indices.contains(currentIndex) ? queue[currentIndex] : nil }
     var nextSong: Song? { queue.indices.contains(currentIndex + 1) ? queue[currentIndex + 1] : nil }
 
     init() {
+        LocalAnimatedArtwork.removeOldFiles()
         installObservers()
         setupRemoteCommands()
     }
@@ -369,6 +374,10 @@ final class PlayerManager: ObservableObject {
         artworkGeneration += 1
         let token = artworkGeneration
         lockArtwork = nil
+        animatedSquare = nil
+        animatedTall = nil
+        motionArtworkURL = nil
+        prepareMotionArtwork(for: song, generation: token)
         guard let url = song.thumbnailURL, url.scheme == "https" else { return }
         Task { [weak self] in
             do {
@@ -382,12 +391,46 @@ final class PlayerManager: ObservableObject {
         }
     }
 
+    private func prepareMotionArtwork(for song: Song, generation: Int) {
+        Task { [weak self] in
+            let urls = await AppleMotionArtwork.shared.lookup(song: song)
+            guard let self, self.artworkGeneration == generation, self.currentSong?.id == song.id else { return }
+            self.motionArtworkURL = urls?.displayURL
+            guard #available(iOS 26.0, *), let urls else { return }
+            let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+            if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork), let url = urls.square,
+               let local = await LocalAnimatedArtwork.prepare(from: url, expectedRatio: 1) {
+                guard self.artworkGeneration == generation, self.currentSong?.id == song.id else { return }
+                self.animatedSquare = MPMediaItemAnimatedArtwork(
+                    artworkID: "\(song.id)-square-\(generation)",
+                    previewImageRequestHandler: { _ in local.preview },
+                    videoAssetFileURLRequestHandler: { _ in local.url }
+                )
+                self.updateNowPlaying()
+            }
+            if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork), let url = urls.tall,
+               let local = await LocalAnimatedArtwork.prepare(from: url, expectedRatio: 0.75) {
+                guard self.artworkGeneration == generation, self.currentSong?.id == song.id else { return }
+                self.animatedTall = MPMediaItemAnimatedArtwork(
+                    artworkID: "\(song.id)-tall-\(generation)",
+                    previewImageRequestHandler: { _ in local.preview },
+                    videoAssetFileURLRequestHandler: { _ in local.url }
+                )
+                self.updateNowPlaying()
+            }
+        }
+    }
+
     private func updateNowPlaying() {
         guard let song = currentSong else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
         var info: [String: Any] = [:]
         info[MPMediaItemPropertyTitle] = song.title
         info[MPMediaItemPropertyArtist] = song.artist
         if let lockArtwork { info[MPMediaItemPropertyArtwork] = lockArtwork }
+        if #available(iOS 26.0, *) {
+            if let square = animatedSquare as? MPMediaItemAnimatedArtwork { info[MPNowPlayingInfoProperty1x1AnimatedArtwork] = square }
+            if let tall = animatedTall as? MPMediaItemAnimatedArtwork { info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = tall }
+        }
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0

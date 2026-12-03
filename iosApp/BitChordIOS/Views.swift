@@ -110,7 +110,6 @@ struct SongRow: View {
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showMixSettings = false
-    @State private var motionURL: URL?
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -124,7 +123,7 @@ struct NowPlayingView: View {
                     } placeholder: {
                         Color.gray.opacity(0.3)
                     }
-                    if let motionURL {
+                    if let motionURL = player.motionArtworkURL {
                         MotionArtworkView(url: motionURL, playing: player.isPlaying && scenePhase == .active && artworkVisible)
                             .allowsHitTesting(false)
                     }
@@ -195,13 +194,7 @@ struct NowPlayingView: View {
         .navigationTitle("Now Playing")
         .onAppear { artworkVisible = true }
         .onDisappear { artworkVisible = false }
-        .task(id: player.currentSong?.id) {
-            motionURL = nil
-            guard let song = player.currentSong else { return }
-            let result = await AppleMotionArtwork.shared.lookup(song: song)
-            guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
-            motionURL = result
-        }
+
     }
 }
 
