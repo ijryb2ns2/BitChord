@@ -207,3 +207,13 @@ already-running batch can take longer than the scheduling budget, and system
 network behavior still needs testing. Reopening the sheet discards this cache.
 Lyrics lookup also offers a retry. Exact matching can fail for differing song or
 artist metadata; translation cannot run without retrieved lyrics.
+
+## Experimental sleep timer
+
+Now Playing offers a timed stop (5–120 minutes) or stop after the current
+song. The latter prevents automatic crossfade into the next track; manually
+changing tracks makes the newly selected track the current one. Timed stops use
+a wall-clock deadline, including time spent paused. When the app is suspended,
+iOS may delay the timer until the process runs again; the deadline is also
+checked when the app returns to the foreground. The timer is not restored after
+app termination, has no fade-out, and needs background/device testing.

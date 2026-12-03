@@ -36,6 +36,9 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var currentTime: Double = 0
     @Published private(set) var duration: Double = 0
     @Published private(set) var isMixing = false
+    @Published private(set) var sleepDeadline: Date?
+    @Published private(set) var sleepAfterCurrentTrack = false
+    @Published private(set) var sleepRemaining = 0
     @Published private(set) var motionArtworkURL: URL?
     @Published private(set) var isVideoMode = false
     @Published private(set) var isSwitchingVideo = false
@@ -59,6 +62,7 @@ final class PlayerManager: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var standbyStatus: NSKeyValueObservation?
     private var preparationTask: Task<Void, Never>?
+    private var sleepTask: Task<Void, Never>?
     private let client = InnerTubeClient.shared
     private var generation = 0
     private var loadGeneration = 0
@@ -85,6 +89,7 @@ final class PlayerManager: ObservableObject {
     }
 
     deinit {
+        sleepTask?.cancel()
         if let observer { player.removeTimeObserver(observer) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
     }
@@ -180,6 +185,63 @@ final class PlayerManager: ObservableObject {
         let adjusted = destination - offsets.filter { $0 < destination }.count
         queue.insert(contentsOf: selected, at: start + adjusted)
         queueDidChange()
+    }
+
+    func setSleepTimer(minutes: Int) {
+        guard minutes > 0, minutes <= 180 else { return }
+        sleepTask?.cancel()
+        let wasAfterTrack = sleepAfterCurrentTrack
+        sleepAfterCurrentTrack = false
+        sleepDeadline = Date().addingTimeInterval(Double(minutes) * 60)
+        sleepRemaining = minutes * 60
+        if wasAfterTrack { prepareNext() }
+        sleepTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                self.checkSleepTimer()
+                if self.sleepDeadline == nil { return }
+            }
+        }
+    }
+
+    func stopAfterCurrentTrack() {
+        guard currentSong != nil else { return }
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepDeadline = nil
+        sleepRemaining = 0
+        sleepAfterCurrentTrack = true
+        // Abort any current fade and prevent another one before the track ends.
+        cancelMix()
+    }
+
+    func clearSleepTimer() {
+        sleepTask?.cancel()
+        sleepTask = nil
+        let wasAfterTrack = sleepAfterCurrentTrack
+        sleepDeadline = nil
+        sleepRemaining = 0
+        sleepAfterCurrentTrack = false
+        if wasAfterTrack { prepareNext() }
+    }
+
+    func checkSleepTimer() {
+        guard let deadline = sleepDeadline else { return }
+        let remaining = deadline.timeIntervalSinceNow
+        guard remaining <= 0 else { sleepRemaining = Int(ceil(remaining)); return }
+        sleepDeadline = nil
+        sleepRemaining = 0
+        sleepTask?.cancel()
+        sleepTask = nil
+        // Invalidate a pending stream load or video switch so it cannot start
+        // playback after the timer has expired.
+        loadGeneration += 1
+        isLoading = false
+        videoSwitchGeneration += 1
+        isSwitchingVideo = false
+        cancelMix()
+        pause()
     }
 
     func play() {
@@ -334,7 +396,7 @@ final class PlayerManager: ObservableObject {
         beatSyncStatus = beatSyncEnabled ? "Analyzing full tracks…" : "Off"
         generation += 1
         let token = generation
-        guard mixEnabled, let song = nextSong, player.currentItem != nil else { return }
+        guard !sleepAfterCurrentTrack, mixEnabled, let song = nextSong, player.currentItem != nil else { return }
         preparationTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -416,7 +478,12 @@ final class PlayerManager: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] note in
             Task { @MainActor [weak self] in
                 guard let self, let item = note.object as? AVPlayerItem, item === self.player.currentItem else { return }
-                if self.isMixing && !self.waitingForIncoming { self.finishMix() }
+                if self.sleepAfterCurrentTrack {
+                    self.sleepAfterCurrentTrack = false
+                    self.cancelMix()
+                    self.pause()
+                }
+                else if self.isMixing && !self.waitingForIncoming { self.finishMix() }
                 else if self.nextSong != nil { self.next() }
                 else { self.isPlaying = false; self.updateNowPlaying() }
             }
@@ -424,6 +491,7 @@ final class PlayerManager: ObservableObject {
     }
 
     private func tick(_ seconds: Double) {
+        checkSleepTimer()
         guard seconds.isFinite else { return }
         currentTime = max(0, seconds)
         let length = player.currentItem?.duration.seconds ?? 0
@@ -437,7 +505,7 @@ final class PlayerManager: ObservableObject {
             standbyReady = false
             beatSyncStatus = "Beat missed — normal playback"
         }
-        if !isMixing, !isSwitchingVideo, mixEnabled, standbyReady, nextSong != nil,
+        if !isMixing, !isSwitchingVideo, !sleepAfterCurrentTrack, mixEnabled, standbyReady, nextSong != nil,
            seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)

@@ -298,11 +298,48 @@ struct PlaybackQueueView: View {
     }
 }
 
+struct SleepTimerView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @Environment(\.dismiss) private var dismiss
+
+    private var status: String {
+        if player.sleepAfterCurrentTrack { return "Stops after the current song" }
+        if player.sleepDeadline != nil {
+            let seconds = player.sleepRemaining
+            return String(format: "Time remaining: %d:%02d", seconds / 60, seconds % 60)
+        }
+        return "Off"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Current timer") { Text(status) }
+                Section("Stop playback after") {
+                    ForEach([5, 10, 15, 30, 45, 60, 90, 120], id: \.self) { minutes in
+                        Button("\(minutes) minutes") { player.setSleepTimer(minutes: minutes) }
+                    }
+                    Button("End of current song") { player.stopAfterCurrentTrack() }
+                        .disabled(player.currentSong == nil)
+                }
+                Section {
+                    Button("Turn off timer", role: .destructive) { player.clearSleepTimer() }
+                    Text("The system may delay a timed stop if the app is suspended. Timer is not restored after the app is terminated.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Sleep timer")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
 struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerManager
     @State private var showMixSettings = false
     @State private var showQueue = false
     @State private var showLyrics = false
+    @State private var showSleepTimer = false
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -383,6 +420,11 @@ struct NowPlayingView: View {
                 }
                 .sheet(isPresented: $showLyrics) { LyricsView() }
 
+                Button { showSleepTimer = true } label: {
+                    Label("Sleep timer", systemImage: "moon.zzz")
+                }
+                .sheet(isPresented: $showSleepTimer) { SleepTimerView() }
+
                 Button { showQueue = true } label: {
                     Label("Queue (\(player.upcomingSongs.count))", systemImage: "text.line.first.and.arrowtriangle.forward")
                 }
@@ -412,7 +454,10 @@ struct NowPlayingView: View {
         .frame(maxWidth: .infinity)
         }
         .navigationTitle("Now Playing")
-        .onAppear { artworkVisible = true }
+        .onAppear { artworkVisible = true; player.checkSleepTimer() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { player.checkSleepTimer() }
+        }
         .onDisappear { artworkVisible = false }
 
     }
