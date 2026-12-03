@@ -84,10 +84,10 @@ struct SongOptionsMenu: View {
         Menu {
             Button { player.enqueue(song, playNext: true) } label: {
                 Label("Play next", systemImage: "text.insert")
-            }.disabled(player.isMixing || player.isSwitchingVideo)
+            }.disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
             Button { player.enqueue(song, playNext: false) } label: {
                 Label("Add to queue", systemImage: "text.badge.plus")
-            }.disabled(player.isMixing || player.isSwitchingVideo)
+            }.disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
             Button { library.toggleFavorite(song) } label: {
                 Label(library.isFavorite(song) ? "Remove from favorites" : "Add to favorites",
                       systemImage: library.isFavorite(song) ? "heart.slash" : "heart")
@@ -274,7 +274,7 @@ struct PlaybackQueueView: View {
                                 SongRow(song: song)
                             }
                             .buttonStyle(.plain)
-                            .disabled(player.isMixing || player.isSwitchingVideo)
+                            .disabled(player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
                         }
                         .onDelete { player.removeUpcoming(at: $0) }
                         .onMove { player.moveUpcoming(from: $0, to: $1) }
@@ -294,6 +294,134 @@ struct PlaybackQueueView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+struct AddonLookupView: View {
+    @EnvironmentObject private var player: PlayerManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = ""
+    @State private var client: IOSAddonClient?
+    @State private var descriptor: AddonDescriptor?
+    @State private var quality: String?
+    @State private var matches: [AddonCandidate] = []
+    @State private var foundForSongID: String?
+    @State private var busy = false
+    @State private var message: String?
+    @State private var work: Task<Void, Never>?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Addon server") {
+                    TextField("https://…", text: $address)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .onChange(of: address) { _ in
+                            work?.cancel(); busy = false
+                            client = nil; descriptor = nil; matches = []; message = nil
+                        }
+                    Button("Connect") { connect() }.disabled(busy || address.isEmpty)
+                    Text("Only use an addon you trust. The current song's title and artist are sent to it. The address is kept only while this sheet is open.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let descriptor {
+                    Section(descriptor.name) {
+                        if !descriptor.qualityChoices.isEmpty {
+                            Picker("Requested quality", selection: $quality) {
+                                ForEach(descriptor.qualityChoices) { choice in
+                                    Text(choice.name).tag(Optional(choice.id))
+                                }
+                            }
+                            .onChange(of: quality) { _ in matches = []; foundForSongID = nil }
+                            .disabled(busy || player.isAddonSwitching)
+                        }
+                        Button("Find current song") { search() }
+                            .disabled(busy || player.isAddonSwitching || player.currentSong == nil || player.duration <= 0)
+                        if player.duration <= 0 { Text("Wait for the song duration to load.").font(.caption) }
+                    }
+                }
+                if busy || player.isAddonSwitching { ProgressView("Checking…") }
+                if let message { Text(message).foregroundStyle(.secondary) }
+                if !matches.isEmpty {
+                    Section("Matching versions") {
+                        ForEach(matches) { candidate in
+                            Button {
+                                choose(candidate)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(candidate.title)
+                                    Text("\(candidate.artist) · \(candidate.quality)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .disabled(busy || player.isAddonSwitching || player.currentSong?.id != foundForSongID)
+                        }
+                        Text("Quality labels come from the addon and are not verified. Matching recordings can still differ.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let message = player.addonMessage { Text(message).foregroundStyle(.secondary) }
+            }
+            .navigationTitle("Addon quality")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .onDisappear { work?.cancel() }
+            .onChange(of: player.currentSong?.id) { _ in
+                work?.cancel(); busy = false; matches = []; foundForSongID = nil
+            }
+        }
+    }
+
+    private func connect() {
+        work?.cancel(); busy = true; message = nil; matches = []
+        let input = address
+        work = Task {
+            do {
+                let candidate = try IOSAddonClient(address: input)
+                let manifest = try await candidate.manifest()
+                guard !Task.isCancelled else { return }
+                client = candidate; descriptor = manifest
+                quality = manifest.qualityChoices.first?.id
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    private func search() {
+        guard let client, let descriptor, let song = player.currentSong else { return }
+        let length = player.duration
+        work?.cancel(); busy = true; message = nil; matches = []
+        work = Task {
+            do {
+                let found = try await client.search(song: song, duration: length, descriptor: descriptor, quality: quality)
+                guard !Task.isCancelled, player.currentSong?.id == song.id else { return }
+                matches = found; foundForSongID = song.id
+                if found.isEmpty { message = "No exact title, artist and duration match was found." }
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    private func choose(_ candidate: AddonCandidate) {
+        guard let client, let descriptor, let id = foundForSongID, player.currentSong?.id == id else { return }
+        work?.cancel(); busy = true; message = nil
+        work = Task {
+            do {
+                let stream = try await client.stream(candidate: candidate, descriptor: descriptor, quality: quality)
+                guard !Task.isCancelled, player.currentSong?.id == id else { return }
+                await player.useAddonStream(stream, source: descriptor.name, expectedSongID: id)
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = error.localizedDescription
+            }
+            busy = false
         }
     }
 }
@@ -340,6 +468,7 @@ struct NowPlayingView: View {
     @State private var showQueue = false
     @State private var showLyrics = false
     @State private var showSleepTimer = false
+    @State private var showAddon = false
     @State private var artworkVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -413,6 +542,21 @@ struct NowPlayingView: View {
                 if let message = player.videoMessage {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                }
+
+                Button { showAddon = true } label: {
+                    Label("Addon audio quality", systemImage: "waveform.badge.magnifyingglass")
+                }
+                .disabled(player.isLoading || player.isMixing || player.isSwitchingVideo || player.isAddonSwitching)
+                .sheet(isPresented: $showAddon) { AddonLookupView() }
+                if player.isAddonSwitching { ProgressView("Checking addon stream…") }
+                if let info = player.addonSourceInfo {
+                    Text("Addon: \(info)").font(.caption)
+                    Button("Return to YouTube (restart song)") { player.restoreYouTubeStream() }
+                        .font(.caption)
+                }
+                if let error = player.addonMessage {
+                    Text(error).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
 
                 Button { showLyrics = true } label: {

@@ -40,6 +40,9 @@ final class PlayerManager: ObservableObject {
     @Published private(set) var sleepAfterCurrentTrack = false
     @Published private(set) var sleepRemaining = 0
     @Published private(set) var motionArtworkURL: URL?
+    @Published private(set) var addonSourceInfo: String?
+    @Published private(set) var isAddonSwitching = false
+    @Published private(set) var addonMessage: String?
     @Published private(set) var isVideoMode = false
     @Published private(set) var isSwitchingVideo = false
     @Published private(set) var videoMessage: String?
@@ -57,6 +60,8 @@ final class PlayerManager: ObservableObject {
     private var player = AVPlayer()
     var videoPlayer: AVPlayer { player }
     private var videoSwitchGeneration = 0
+    private var addonSwitchGeneration = 0
+    private var addonStatus: NSKeyValueObservation?
     private var standby = AVPlayer()
     private var observer: Any?
     private var endObserver: NSObjectProtocol?
@@ -150,7 +155,7 @@ final class PlayerManager: ObservableObject {
     }
 
     func enqueue(_ song: Song, playNext: Bool) {
-        guard !isMixing, !isSwitchingVideo else { return }
+        guard !isMixing, !isSwitchingVideo, !isAddonSwitching else { return }
         guard queue.indices.contains(currentIndex) else {
             play(song, in: [song])
             return
@@ -161,14 +166,14 @@ final class PlayerManager: ObservableObject {
     }
 
     func playUpcoming(at offset: Int) {
-        guard !isMixing, !isSwitchingVideo, offset >= 0,
+        guard !isMixing, !isSwitchingVideo, !isAddonSwitching, offset >= 0,
               offset < upcomingSongs.count else { return }
         currentIndex += offset + 1
         loadCurrent()
     }
 
     func removeUpcoming(at offsets: IndexSet) {
-        guard !isMixing, !isSwitchingVideo, !offsets.isEmpty,
+        guard !isMixing, !isSwitchingVideo, !isAddonSwitching, !offsets.isEmpty,
               offsets.allSatisfy({ $0 >= 0 && $0 < upcomingSongs.count }) else { return }
         for offset in offsets.sorted(by: >) { queue.remove(at: currentIndex + 1 + offset) }
         queueDidChange()
@@ -176,7 +181,7 @@ final class PlayerManager: ObservableObject {
 
     func moveUpcoming(from offsets: IndexSet, to destination: Int) {
         let count = upcomingSongs.count
-        guard !isMixing, !isSwitchingVideo, !offsets.isEmpty,
+        guard !isMixing, !isSwitchingVideo, !isAddonSwitching, !offsets.isEmpty,
               (0...count).contains(destination),
               offsets.allSatisfy({ $0 >= 0 && $0 < count }) else { return }
         let start = currentIndex + 1
@@ -240,6 +245,9 @@ final class PlayerManager: ObservableObject {
         isLoading = false
         videoSwitchGeneration += 1
         isSwitchingVideo = false
+        addonSwitchGeneration += 1
+        addonStatus = nil
+        isAddonSwitching = false
         cancelMix()
         pause()
     }
@@ -280,11 +288,109 @@ final class PlayerManager: ObservableObject {
         prepareNext()
     }
 
+    func restoreYouTubeStream() {
+        guard addonSourceInfo != nil, !isAddonSwitching else { return }
+        loadCurrent() // Restart from the beginning; timing may differ by version.
+    }
+
+    // Check audio and duration before replacing the active player item. If
+    // AVPlayer rejects the new item after replacement, restore the old item.
+    func useAddonStream(_ stream: AddonStreamResult, source: String, expectedSongID: String) async {
+        guard currentSong?.id == expectedSongID, player.currentItem != nil,
+              duration > 0, !isMixing, !isLoading, !isSwitchingVideo, !isAddonSwitching else { return }
+        addonSwitchGeneration += 1
+        let token = addonSwitchGeneration
+        isAddonSwitching = true
+        addonMessage = nil
+        let asset = AVURLAsset(url: stream.url)
+        var installed = false
+        defer {
+            if !installed && addonSwitchGeneration == token { isAddonSwitching = false }
+        }
+        do {
+            let measured = try await withTaskCancellationHandler(operation: {
+              try await withThrowingTaskGroup(of: Double.self) { group in
+                group.addTask {
+                    let playable = try await asset.load(.isPlayable)
+                    let tracks = try await asset.loadTracks(withMediaType: .audio)
+                    guard playable, !tracks.isEmpty else { throw AddonError.invalidResponse }
+                    let duration = try await asset.load(.duration)
+                    return duration.seconds
+                }
+                group.addTask {
+                    try await Task.sleep(nanoseconds: 10_000_000_000)
+                    asset.cancelLoading()
+                    throw AddonError.timeout
+                }
+                guard let value = try await group.next() else { throw AddonError.invalidResponse }
+                group.cancelAll()
+                return value
+              }
+            }, onCancel: { asset.cancelLoading() })
+            guard !Task.isCancelled, addonSwitchGeneration == token, currentSong?.id == expectedSongID else { return }
+            guard measured.isFinite, measured > 0, abs(measured - duration) <= 5 else {
+                throw AddonError.unsupported("The stream duration does not match the current song. Playback was not changed.")
+            }
+            guard let oldItem = player.currentItem else { throw AddonError.invalidResponse }
+            let position = player.currentTime()
+            let oldVideoMode = isVideoMode
+            let oldAddonInfo = addonSourceInfo
+            let newItem = AVPlayerItem(asset: asset)
+            cancelMix()
+            player.pause()
+            addonStatus = newItem.observe(\.status, options: [.initial, .new]) { [weak self, weak newItem] _, _ in
+                Task { @MainActor [weak self, weak newItem] in
+                    guard let self, let newItem, self.addonSwitchGeneration == token,
+                          self.player.currentItem === newItem else { return }
+                    if newItem.status == .failed {
+                        self.addonStatus = nil
+                        self.isAddonSwitching = false
+                        self.addonSourceInfo = oldAddonInfo
+                        self.isVideoMode = oldVideoMode
+                        self.addonMessage = "Addon playback failed; restored the previous stream."
+                        self.player.replaceCurrentItem(with: oldItem)
+                        self.player.seek(to: position)
+                        if self.isPlaying { self.player.play() }
+                        self.prepareNext()
+                    } else if newItem.status == .readyToPlay {
+                        self.addonStatus = nil
+                        self.isAddonSwitching = false
+                        self.addonSourceInfo = "\(source) · \(stream.quality)"
+                        self.prepareNext()
+                    }
+                }
+            }
+            player.replaceCurrentItem(with: newItem)
+            installed = true
+            Task { [weak self, weak newItem] in
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                guard let self, let newItem, self.addonSwitchGeneration == token,
+                      self.isAddonSwitching, self.player.currentItem === newItem else { return }
+                self.addonStatus = nil
+                self.isAddonSwitching = false
+                self.addonSourceInfo = oldAddonInfo
+                self.isVideoMode = oldVideoMode
+                self.addonMessage = "Addon playback timed out; restored the previous stream."
+                self.player.replaceCurrentItem(with: oldItem)
+                self.player.seek(to: position)
+                if self.isPlaying { self.player.play() }
+                self.prepareNext()
+            }
+            isVideoMode = false
+            player.seek(to: position)
+            if isPlaying { player.play() }
+        } catch {
+            guard addonSwitchGeneration == token else { return }
+            isAddonSwitching = false
+            addonMessage = error.localizedDescription
+        }
+    }
+
     // Switch streams for the same YouTube item only. Resolving a separate
     // music-video version needs Android's matching logic and is not yet ported.
     func toggleVideoMode() {
         guard let song = currentSong, player.currentItem != nil, !isLoading,
-              !isSwitchingVideo, !isMixing else { return }
+              !isSwitchingVideo, !isMixing, !isAddonSwitching else { return }
         let targetVideo = !isVideoMode
         videoSwitchGeneration += 1
         let token = videoSwitchGeneration
@@ -308,6 +414,7 @@ final class PlayerManager: ObservableObject {
                 self.player.pause()
                 self.player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
                 self.isVideoMode = targetVideo
+                self.addonSourceInfo = nil
                 self.isSwitchingVideo = false
                 self.player.seek(to: position, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                     Task { @MainActor [weak self] in
@@ -349,6 +456,11 @@ final class PlayerManager: ObservableObject {
     private func loadCurrent() {
         guard let song = currentSong else { return }
         videoSwitchGeneration += 1
+        addonSwitchGeneration += 1
+        addonStatus = nil
+        isAddonSwitching = false
+        addonSourceInfo = nil
+        addonMessage = nil
         isSwitchingVideo = false
         isVideoMode = false
         videoMessage = nil
@@ -505,7 +617,7 @@ final class PlayerManager: ObservableObject {
             standbyReady = false
             beatSyncStatus = "Beat missed — normal playback"
         }
-        if !isMixing, !isSwitchingVideo, !sleepAfterCurrentTrack, mixEnabled, standbyReady, nextSong != nil,
+        if !isMixing, !isSwitchingVideo, !isAddonSwitching, !sleepAfterCurrentTrack, mixEnabled, standbyReady, nextSong != nil,
            seconds >= (manualStart ?? beatStart ?? automaticStart), seconds < duration {
             mixStart = seconds
             mixLength = min(mixSeconds, duration - seconds)
@@ -561,6 +673,11 @@ final class PlayerManager: ObservableObject {
     private func finishMix() {
         guard isMixing, nextSong != nil else { return }
         videoSwitchGeneration += 1
+        addonSwitchGeneration += 1
+        addonStatus = nil
+        isAddonSwitching = false
+        addonSourceInfo = nil
+        addonMessage = nil
         isSwitchingVideo = false
         isVideoMode = false
         videoMessage = nil

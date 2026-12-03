@@ -217,3 +217,27 @@ a wall-clock deadline, including time spent paused. When the app is suspended,
 iOS may delay the timer until the process runs again; the deadline is also
 checked when the app returns to the foreground. The timer is not restored after
 app termination, has no fade-out, and needs background/device testing.
+
+## Experimental addon quality lookup
+
+Now Playing → **Addon audio quality** accepts one trusted HTTPS addon root or
+`manifest.json` URL for the current sheet, with no query or URL credentials;
+the address is not saved. It sends the current song title and artist to that
+server. It reads an addon manifest, quality options and defaults, searches, and
+shows candidates whose title, artist and duration match strictly. Choose a
+candidate to request its stream. The app checks for an audio track and matching
+duration, and tries to restore the prior item if the new player item fails or
+is not ready within 10 seconds. Returning to YouTube restarts the song.
+
+This is a **partial manual port**, not Android's automatic source ranking or
+mid-play quality upgrade. It supports only JSON addon servers, not JavaScript
+module indexes; requires a reachable HTTPS manifest; refuses addons declaring
+BitChord device authentication or lossless-output checks, encrypted streams,
+and DASH. Direct URLs, formats and manifest settings vary by addon; iOS AVPlayer
+may not support a returned stream. Server quality labels are unverified and an
+exact metadata match does not prove identical audio or genuine lossless
+provenance. No addon stream is used for downloads. The next song goes back to
+YouTube. Network calls and stream validation have timeouts, but OS/network
+behavior, late playback failures, and third-party service compatibility require
+real-device testing. Do not enter addon URLs containing secrets in logs or
+share them with others.
