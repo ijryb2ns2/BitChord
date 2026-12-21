@@ -261,6 +261,9 @@ private class LockedKeySet<E> : MutableSet<E> {
     override fun containsAll(elements: Collection<E>): Boolean = guarded { delegate.containsAll(elements) }
     override fun add(element: E): Boolean = guarded { delegate.add(element) }
     override fun remove(element: E): Boolean = guarded { delegate.remove(element) }
+    override fun addAll(elements: Collection<E>): Boolean = guarded { delegate.addAll(elements) }
+    override fun removeAll(elements: Collection<E>): Boolean = guarded { delegate.removeAll(elements) }
+    override fun retainAll(elements: Collection<E>): Boolean = guarded { delegate.retainAll(elements) }
     override fun clear(): Unit = guarded { delegate.clear() }
     override fun iterator(): MutableIterator<E> = delegate.iterator()
     override fun equals(other: Any?): Boolean = guarded { delegate == other }
