@@ -2,6 +2,7 @@
 
 package com.music.bitchord.platform
 
+import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSURL
