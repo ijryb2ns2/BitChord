@@ -18,7 +18,9 @@ concurrency:
 jobs:
   ios:
     name: iOS compile
-    runs-on: macos-latest
+    # Intel runner: compiling the arm64 klibs works from an x64 host, and the
+    # arm64 macOS capacity notice would otherwise park the job in the queue.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
