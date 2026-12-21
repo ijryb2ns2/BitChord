@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.download.MediaTagger
 import android.app.Application
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
@@ -68,6 +69,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The shared screen root asks the platform for toasts, URLs, the share
+        // sheet and the artwork cache through the seams in :sharedUi.
+        com.music.bitchord.platform.installPlatformActions(this)
+        com.music.bitchord.platform.ArtworkCache.fetch = { url ->
+            MediaTagger.cacheArtwork(this, url)
+        }
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()
