@@ -119,7 +119,7 @@ object EnhancedLrc {
         if (value <= 0xFFFF) value.toChar().toString()
         else {
             val offset = value - 0x10000
-            CharArrayOf(
+            charArrayOf(
                 ((offset shr 10) + 0xD800).toChar(),
                 ((offset and 0x3FF) + 0xDC00).toChar(),
             ).concatToString()

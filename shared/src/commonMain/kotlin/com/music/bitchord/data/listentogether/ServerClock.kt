@@ -1,6 +1,7 @@
 package com.music.bitchord.data.listentogether
 
 import kotlin.concurrent.Volatile
+import com.music.bitchord.data.PlatformLock
 import com.music.bitchord.data.nanoTime
 
 
@@ -51,6 +52,10 @@ class ServerClock(
 
     private val samples = ArrayDeque<Sample>()
 
+    // Mutual exclusion for record/reset, where the JVM build used the
+    // kotlin.jvm.Synchronized annotation — which Kotlin/Native does not have.
+    private val lock = PlatformLock()
+
     @Volatile
     var offsetMs: Long? = null
         private set
@@ -62,8 +67,7 @@ class ServerClock(
     /** True once at least one round trip has completed. */
     val synced: Boolean get() = offsetMs != null
 
-    @Synchronized
-    fun record(sentAtLocalMs: Long, serverMs: Long, receivedAtLocalMs: Long) {
+    fun record(sentAtLocalMs: Long, serverMs: Long, receivedAtLocalMs: Long): Unit = lock.withLock {
         val roundTrip = (receivedAtLocalMs - sentAtLocalMs).coerceAtLeast(0)
         val midpoint = sentAtLocalMs + roundTrip / 2
         samples.addLast(Sample(serverMs - midpoint, roundTrip, receivedAtLocalMs))
@@ -82,8 +86,7 @@ class ServerClock(
     /** The server's clock, read from here. Null until the first pong lands. */
     fun serverNowMs(): Long? = offsetMs?.let { localNowMs() + it }
 
-    @Synchronized
-    fun reset() {
+    fun reset(): Unit = lock.withLock {
         samples.clear()
         offsetMs = null
         roundTripMs = 0

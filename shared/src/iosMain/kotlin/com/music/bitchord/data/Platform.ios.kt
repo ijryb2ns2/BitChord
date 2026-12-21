@@ -318,4 +318,4 @@ actual fun urlDecode(value: String): String {
     return (unplus as NSString).stringByRemovingPercentEncoding ?: unplus
 }
 
-actual fun ioDispatcher(): kotlinx.coroutines.Dispatcher = kotlinx.coroutines.Dispatchers.Default
+actual fun ioDispatcher(): kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default

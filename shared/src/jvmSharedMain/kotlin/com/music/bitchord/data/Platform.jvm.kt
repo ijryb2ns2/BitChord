@@ -28,7 +28,35 @@ actual class PlatformLock actual constructor() {
     actual fun <T> withLock(block: () -> T): T = synchronized(this, block)
 }
 
-actual typealias ConcurrentHashMap<K, V> = java.util.concurrent.ConcurrentHashMap<K, V>
+// A wrapper rather than a typealias: the expect class's computeIfAbsent and
+// merge take plain Kotlin function types, which java.util.function.Function
+// and BiFunction are not — the actualization checker never accepted the raw
+// Java class. java.util.concurrent.ConcurrentHashMap stays the storage, so the
+// concurrency guarantees are the platform's own.
+actual class ConcurrentHashMap<K, V> actual constructor() : MutableMap<K, V> {
+    private val delegate = java.util.concurrent.ConcurrentHashMap<K, V>()
+
+    override val size: Int get() = delegate.size
+    override fun isEmpty(): Boolean = delegate.isEmpty()
+    override fun containsKey(key: K): Boolean = delegate.containsKey(key)
+    override fun containsValue(value: V): Boolean = delegate.containsValue(value)
+    override fun get(key: K): V? = delegate[key]
+    override fun put(key: K, value: V): V? = delegate.put(key, value)
+    override fun remove(key: K): V? = delegate.remove(key)
+    override fun putAll(from: Map<out K, V>): Unit = delegate.putAll(from)
+    override fun clear(): Unit = delegate.clear()
+    override val keys: MutableSet<K> get() = delegate.keys
+    override val values: MutableCollection<V> get() = delegate.values
+    override val entries: MutableSet<MutableMap.MutableEntry<K, V>> get() = delegate.entries
+
+    actual fun putIfAbsent(key: K, value: V): V? = delegate.putIfAbsent(key, value)
+
+    actual fun computeIfAbsent(key: K, mappingFunction: (K) -> V): V =
+        delegate.computeIfAbsent(key) { mappingFunction(it) }
+
+    actual fun merge(key: K, value: V, remappingFunction: (V, V) -> V): V =
+        delegate.merge(key, value) { old, inc -> remappingFunction(old, inc) }
+}
 
 actual fun <E> concurrentKeySet(): MutableSet<E> =
     java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -57,4 +85,4 @@ actual object PlatformLocale {
 
 actual fun urlDecode(value: String): String = java.net.URLDecoder.decode(value, "UTF-8")
 
-actual fun ioDispatcher(): kotlinx.coroutines.Dispatcher = kotlinx.coroutines.Dispatchers.IO
+actual fun ioDispatcher(): kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO

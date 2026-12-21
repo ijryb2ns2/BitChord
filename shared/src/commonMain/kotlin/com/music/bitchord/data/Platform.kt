@@ -124,4 +124,4 @@ expect fun urlDecode(value: String): String
  * targets. iOS has no bounded IO pool of its own, so its actual hands back
  * the default pool instead.
  */
-expect fun ioDispatcher(): kotlinx.coroutines.Dispatcher
+expect fun ioDispatcher(): kotlinx.coroutines.CoroutineDispatcher
