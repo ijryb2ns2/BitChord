@@ -276,7 +276,7 @@ internal fun splitQueue(queue: List<Song>, currentIndex: Int, showHistory: Boole
     val seen = HashMap<String, Int>()
     val occurrence = IntArray(queue.size) { i ->
         val id = queue[i].videoId
-        seen.getOrDefault(id, 0).also { seen[id] = it + 1 }
+        (seen[id] ?: 0).also { seen[id] = it + 1 }
     }
     // A lazy list throws on a repeated key, and two rows can share an entry id
     // (a queue restored twice, an add replayed); the repeat gets a suffix
