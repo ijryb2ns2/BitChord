@@ -46,7 +46,7 @@ jobs:
             # every probe is guarded and the log tail is always echoed.
             echo "::error::ios log lines: $(wc -l < /tmp/gradle-ios.log 2>/dev/null || echo missing)"
             ls -la /tmp/gradle-ios.log >> /tmp/handler.txt 2>&1 || true
-            matches=$(grep -E -A6 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied" /tmp/gradle-ios.log 2>/dev/null | head -160 || true)
+            matches=$(grep -E -i -A6 -B30 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied|outofmemory|unable|killed|crash" /tmp/gradle-ios.log 2>/dev/null | head -240 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             fi
@@ -80,7 +80,7 @@ jobs:
           set -o pipefail
           ./gradlew :app:compileDevDebugKotlin --console=plain --stacktrace 2>&1 | tee /tmp/gradle-android.log || {
             echo "::error::android log lines: $(wc -l < /tmp/gradle-android.log 2>/dev/null || echo missing)"
-            matches=$(grep -E -A6 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied" /tmp/gradle-android.log 2>/dev/null | head -160 || true)
+            matches=$(grep -E -i -A6 -B30 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied|outofmemory|unable|killed|crash" /tmp/gradle-android.log 2>/dev/null | head -240 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             fi
