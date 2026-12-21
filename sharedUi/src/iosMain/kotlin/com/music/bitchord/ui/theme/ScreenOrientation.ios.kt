@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.ui.theme
 
 import androidx.compose.runtime.Composable
@@ -37,7 +39,8 @@ private class IosOrientation : ScreenOrientation {
             .firstOrNull() as? UIWindowScene ?: return
         // iOS 16+: ask the system to rotate now rather than waiting for the
         // next layout pass. Declared for both targets (deployment is 16.2).
-        scene.requestGeometryUpdate(
+        // The ObjC selector is requestGeometryUpdateWithPreferences:errorHandler:.
+        scene.requestGeometryUpdateWithPreferences(
             UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask),
             null,
         )

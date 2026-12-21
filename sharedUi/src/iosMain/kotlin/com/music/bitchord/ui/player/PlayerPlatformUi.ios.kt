@@ -48,7 +48,7 @@ internal actual fun KeepScreenOn(enabled: Boolean) {
 internal actual fun appLanguageTag(): String {
     // Per-app language (Settings → BitChord → Language) sits at the head of
     // the bundle's preferred languages; the system list is the fallback.
-    val preferred = NSLocale.preferredLanguages.firstOrNull()
+    val preferred = NSLocale.preferredLanguages.firstOrNull() as? String
     if (preferred != null) return preferred
     return NSLocale.currentLocale.localeIdentifier.replace("_", "-")
 }

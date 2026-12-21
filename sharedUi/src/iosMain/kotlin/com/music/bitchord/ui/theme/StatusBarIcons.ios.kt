@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.ui.theme
 
 import androidx.compose.foundation.layout.WindowInsets
@@ -6,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.concurrent.Volatile
+import kotlinx.cinterop.useContents
 import kotlin.math.roundToInt
 import platform.UIKit.*
 
@@ -94,5 +97,5 @@ private fun statusBarHeightPoints(): Double {
     val scene = UIApplication.sharedApplication().connectedScenes
         .firstOrNull() as? UIWindowScene ?: return 0.0
     val manager = scene.statusBarManager ?: return 0.0
-    return manager.statusBarFrame.height
+    return manager.statusBarFrame.useContents { it.height }
 }
