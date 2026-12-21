@@ -50,6 +50,12 @@ kotlin {
         }
     }
 
+    // The iOS app's UI target — same arm64-only rationale as :shared's (see
+    // that block): InnerTubeX publishes iosArm64/iosSimulatorArm64, and the
+    // .ipa is built on Apple Silicon runners.
+    iosArm64()
+    iosSimulatorArm64()
+
     applyDefaultHierarchyTemplate()
 
     compilerOptions {
@@ -57,14 +63,10 @@ kotlin {
     }
 
     sourceSets {
-        // Both targets are JVMs, so the UI is written once against the JDK here
-        // rather than in commonMain.
-        val jvmSharedMain by creating {
-            dependsOn(commonMain.get())
-        }
-        androidMain.get().dependsOn(jvmSharedMain)
-        jvmMain.get().dependsOn(jvmSharedMain)
-
+        // The UI now lives in commonMain so the iOS target compiles the same
+        // tree; androidMain/jvmMain keep only the actuals for the expect
+        // declarations (BlurredBackdrop, Haptics, StatusBarIcons, ...), and
+        // iosMain carries the iOS actuals.
         commonMain.dependencies {
             api(project(":shared"))
             api("org.jetbrains.compose.runtime:runtime:$cmp")

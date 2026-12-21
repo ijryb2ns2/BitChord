@@ -1,5 +1,9 @@
 package com.music.bitchord.data.listentogether
 
+import kotlin.concurrent.Volatile
+import com.music.bitchord.data.nanoTime
+
+
 
 /**
  * This device's offset from the party server's clock.
@@ -40,7 +44,7 @@ class ServerClock(
      * has `System.nanoTime`. Both are monotonic, which is the whole requirement — see the note on
      * the wall clock above.
      */
-    private val localNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val localNowMs: () -> Long = { nanoTime() / 1_000_000L },
 ) {
 
     private data class Sample(val offsetMs: Long, val roundTripMs: Long, val takenAtMs: Long)

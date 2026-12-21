@@ -19,6 +19,20 @@ kotlin {
         }
     }
 
+    // Apple targets for the iOS app. arm64 device + arm64 simulator only:
+    // InnerTubeX publishes exactly these two iOS variants (its CI runs
+    // compileKotlinIosArm64/compileKotlinIosSimulatorArm64), and every runner
+    // that builds the .ipa is Apple Silicon, so an x64 simulator target would
+    // buy nothing and lose the dependency.
+    iosArm64()
+    iosSimulatorArm64()
+
+    // shared declares expect *classes* (AtomicLong, PlatformLock,
+    // ConcurrentHashMap) for the platform layer — same flag as :sharedUi.
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     // Android and desktop are both JVM, but the default hierarchy gives them no source set in
     // common.
     applyDefaultHierarchyTemplate()
@@ -50,9 +64,25 @@ kotlin {
         androidMain.get().dependsOn(jvmSharedMain)
         jvmMain.get().dependsOn(jvmSharedMain)
 
+        // Ktor's core, and the pieces every platform's HTTP code needs, move to
+        // commonMain so the innertube/lyrics/proxy sources can sit where the iOS
+        // target can see them: the client *code* is multiplatform, only the
+        // engine below it differs. The JVM source set keeps the OkHttp engine
+        // (same instance ExoPlayer streams through — see Http); iosMain gets the
+        // Darwin engine, URLSession underneath.
         commonMain.dependencies {
             // Models in this module intentionally have no Android or Compose dependency.
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+            api("io.ktor:ktor-client-core:3.5.2")
+            api("io.ktor:ktor-client-websockets:3.5.2")
+            api("io.ktor:ktor-client-content-negotiation:3.5.2")
+            api("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+        }
+        val iosMain by getting {
+            dependencies {
+                api("io.ktor:ktor-client-darwin:3.5.2")
+            }
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
