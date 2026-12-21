@@ -118,7 +118,7 @@ object SpotifyLibrary {
         collected
     }
 
-    private fun playlistPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyPlaylist>, Int, Int> {
+    private suspend fun playlistPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyPlaylist>, Int, Int> {
         val variables = buildJsonObject {
             putJsonArray("filters") { add("Playlists") }
             put("order", null as String?)
@@ -139,7 +139,7 @@ object SpotifyLibrary {
         return parsePlaylistPage(gql("libraryV3", LIBRARY, variables, headers))
     }
 
-    private fun trackPage(
+    private suspend fun trackPage(
         headers: Map<String, String>,
         playlistId: String,
         offset: Int,
@@ -170,7 +170,7 @@ object SpotifyLibrary {
         largestSource(root.obj("data")?.obj("playlistV2")?.obj("images"))
     }
 
-    private fun likedPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyTrack>, Int, Int> {
+    private suspend fun likedPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyTrack>, Int, Int> {
         val variables = buildJsonObject {
             put("offset", offset)
             put("limit", 100)
@@ -192,7 +192,7 @@ object SpotifyLibrary {
         }
     }
 
-    private fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject {
+    private suspend fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject {
         val body = buildJsonObject {
             put("variables", variables)
             put("operationName", operation)
