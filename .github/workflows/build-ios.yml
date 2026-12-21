@@ -35,24 +35,38 @@ jobs:
       - name: Compile shared + sharedUi for iOS (arm64 device & simulator)
         run: |
           set -o pipefail
+          status=0
           ./gradlew \
             :shared:compileKotlinIosArm64 \
             :shared:compileKotlinIosSimulatorArm64 \
             :sharedUi:compileKotlinIosArm64 \
             :sharedUi:compileKotlinIosSimulatorArm64 \
-            --console=plain --stacktrace 2>&1 | tee /tmp/gradle-ios.log || {
-            # The step runs under bash -eo pipefail: a grep with no match (or a
-            # missing log) would kill this handler before it could report, so
-            # every probe is guarded and the log tail is always echoed.
+            --console=plain --stacktrace 2>&1 | tee /tmp/gradle-ios.log || status=$?
+          if [ "$status" -ne 0 ] && ! grep -q "e: file:" /tmp/gradle-ios.log; then
+            # Died before any compiler diagnostic — a wrapper download or
+            # daemon hiccup, not a code error. One retry, then report.
+            echo "::error::ios: no compiler diagnostics in log (exit $status) — retrying once"
+            sleep 10
+            status=0
+            ./gradlew \
+              :shared:compileKotlinIosArm64 \
+              :shared:compileKotlinIosSimulatorArm64 \
+              :sharedUi:compileKotlinIosArm64 \
+              :sharedUi:compileKotlinIosSimulatorArm64 \
+              --console=plain --stacktrace 2>&1 | tee /tmp/gradle-ios.log || status=$?
+          fi
+          if [ "$status" -ne 0 ]; then
+            # Every probe is guarded: this block runs under bash -eo pipefail.
             echo "::error::ios log lines: $(wc -l < /tmp/gradle-ios.log 2>/dev/null || echo missing)"
-            ls -la /tmp/gradle-ios.log >> /tmp/handler.txt 2>&1 || true
-            matches=$(grep -E -i -A6 -B30 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied|outofmemory|unable|killed|crash" /tmp/gradle-ios.log 2>/dev/null | head -240 || true)
+            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-ios.log 2>/dev/null | head -200 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
+            else
+              head -60 /tmp/gradle-ios.log | sed 's|^|::error::|' || true
             fi
-            tail -80 /tmp/gradle-ios.log 2>/dev/null | sed 's|^|::error::|' || true
-            exit 1
-          }
+            tail -40 /tmp/gradle-ios.log | sed 's|^|::error::|' || true
+          fi
+          exit $status
 
   android:
     name: Android compile
@@ -78,12 +92,22 @@ jobs:
       - name: Compile app (dev)
         run: |
           set -o pipefail
-          ./gradlew :app:compileDevDebugKotlin --console=plain --stacktrace 2>&1 | tee /tmp/gradle-android.log || {
+          status=0
+          ./gradlew :app:compileDevDebugKotlin --console=plain --stacktrace 2>&1 | tee /tmp/gradle-android.log || status=$?
+          if [ "$status" -ne 0 ] && ! grep -q "e: file:" /tmp/gradle-android.log; then
+            echo "::error::android: no compiler diagnostics in log (exit $status) — retrying once"
+            sleep 10
+            status=0
+            ./gradlew :app:compileDevDebugKotlin --console=plain --stacktrace 2>&1 | tee /tmp/gradle-android.log || status=$?
+          fi
+          if [ "$status" -ne 0 ]; then
             echo "::error::android log lines: $(wc -l < /tmp/gradle-android.log 2>/dev/null || echo missing)"
-            matches=$(grep -E -i -A6 -B30 "e: |error|FAILED|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied|outofmemory|unable|killed|crash" /tmp/gradle-android.log 2>/dev/null | head -240 || true)
+            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-android.log 2>/dev/null | head -200 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
+            else
+              head -60 /tmp/gradle-android.log | sed 's|^|::error::|' || true
             fi
-            tail -80 /tmp/gradle-android.log 2>/dev/null | sed 's|^|::error::|' || true
-            exit 1
-          }
+            tail -40 /tmp/gradle-android.log | sed 's|^|::error::|' || true
+          fi
+          exit $status
