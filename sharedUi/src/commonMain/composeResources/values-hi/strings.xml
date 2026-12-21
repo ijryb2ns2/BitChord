@@ -375,4 +375,20 @@
     <string name="webdav_upload_summary">%1$d अपलोड · %2$d छोड़े · %3$d विफल</string>
     <string name="wifi_only_download_refusal">डाउनलोड केवल Wi-Fi तक सीमित हैं। मोबाइल डेटा इस्तेमाल करने के लिए सेटिंग्स में इसे बंद करें।</string>
     <string name="youtube_request_rejected">YouTube Music ने अनुरोध अस्वीकार कर दिया। फिर से साइन इन करने की कोशिश करें।</string>
+
+    <string name="playback">प्लेबैक</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">दिखावट</string>
+    <string name="performance">परफ़ॉर्मेंस</string>
+    <string name="storage">स्टोरेज</string>
+    <string name="network">नेटवर्क</string>
+    <string name="your_data">बैकअप और रीस्टोर</string>
+    <string name="miscellaneous">विविध</string>
+    <string name="language">भाषा</string>
+    <string name="on_wifi">Wi-Fi पर</string>
+    <string name="on_mobile_data">मोबाइल डेटा पर</string>
+    <string name="download_quality">डाउनलोड क्वालिटी</string>
+    <string name="automix_performance">Automix प्रदर्शन</string>
+    <string name="bit_perfect_output">बिट-परफ़ेक्ट आउटपुट</string>
+    <string name="font">फ़ॉन्ट</string>
 </resources>

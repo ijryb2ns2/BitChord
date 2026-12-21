@@ -457,4 +457,20 @@
     <string name="webdav_upload_summary">%1$d개 업로드함 · %2$d개 건너뜀 · %3$d개 실패함</string>
     <string name="wifi_only_download_refusal">Wi-Fi에서만 다운로드하도록 제한되었습니다. 모바일 데이터를 사용하려면 제한 설정을 끄세요.</string>
     <string name="youtube_request_rejected">YouTube Music에서 요청을 거부했습니다. 로그인을 다시 시도해 보세요.</string>
+
+    <string name="playback">재생</string>
+    <string name="content_preferences">콘텐츠 설정</string>
+    <string name="appearance">모양</string>
+    <string name="performance">성능</string>
+    <string name="storage">저장 공간</string>
+    <string name="network">네트워크</string>
+    <string name="your_data">백업 및 복원</string>
+    <string name="miscellaneous">기타</string>
+    <string name="language">언어</string>
+    <string name="on_wifi">Wi-Fi에서</string>
+    <string name="on_mobile_data">모바일 데이터에서</string>
+    <string name="download_quality">다운로드 품질</string>
+    <string name="automix_performance">Automix 성능</string>
+    <string name="bit_perfect_output">비트 퍼펙트 출력</string>
+    <string name="font">글꼴</string>
 </resources>

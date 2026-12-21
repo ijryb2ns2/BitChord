@@ -468,4 +468,20 @@
     <string name="webdav_upload_summary">%1$d آپلود شد · %2$d رد شد · %3$d ناموفق</string>
     <string name="wifi_only_download_refusal">دانلودها به وای‌فای محدود شده‌اند. برای استفاده از دادهٔ همراه، این گزینه را در تنظیمات خاموش کنید.</string>
     <string name="youtube_request_rejected">یوتیوب موزیک درخواست را رد کرد. دوباره وارد شوید.</string>
+
+    <string name="playback">پخش</string>
+    <string name="content_preferences">ترجیحات محتوا</string>
+    <string name="appearance">ظاهر</string>
+    <string name="performance">عملکرد</string>
+    <string name="storage">حافظه</string>
+    <string name="network">شبکه</string>
+    <string name="your_data">پشتیبان‌گیری و بازیابی</string>
+    <string name="miscellaneous">سایر</string>
+    <string name="language">زبان</string>
+    <string name="on_wifi">روی وای‌فای</string>
+    <string name="on_mobile_data">روی دادهٔ همراه</string>
+    <string name="download_quality">کیفیت دانلود</string>
+    <string name="automix_performance">عملکرد اتومیکس</string>
+    <string name="bit_perfect_output">خروجی بیت‌پرفکت</string>
+    <string name="font">فونت</string>
 </resources>

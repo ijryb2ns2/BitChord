@@ -468,4 +468,20 @@
     <string name="webdav_upload_summary">%1$d uppladdade · %2$d hoppade över · %3$d misslyckades</string>
     <string name="wifi_only_download_refusal">Nedladdningar är begränsade till Wi-Fi. Stäng av det under Inställningar för att använda mobildata.</string>
     <string name="youtube_request_rejected">YouTube Music avvisade begäran. Försök logga in igen.</string>
+
+    <string name="playback">Uppspelning</string>
+    <string name="content_preferences">Innehållsinställningar</string>
+    <string name="appearance">Utseende</string>
+    <string name="performance">Prestanda</string>
+    <string name="storage">Lagring</string>
+    <string name="network">Nätverk</string>
+    <string name="your_data">Din data</string>
+    <string name="miscellaneous">Övrigt</string>
+    <string name="language">Språk</string>
+    <string name="on_wifi">På Wi-Fi</string>
+    <string name="on_mobile_data">På mobildata</string>
+    <string name="download_quality">Nedladdningskvalitet</string>
+    <string name="automix_performance">Automix-prestanda</string>
+    <string name="bit_perfect_output">Bitperfekt utgång</string>
+    <string name="font">Typsnitt</string>
 </resources>

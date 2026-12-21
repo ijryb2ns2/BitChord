@@ -375,4 +375,20 @@
     <string name="webdav_upload_summary">%1$d הועלו · %2$d דולגו · %3$d נכשלו</string>
     <string name="wifi_only_download_refusal">הורדות מוגבלות ל-Wi-Fi. כבה זאת בהגדרות כדי להשתמש בנתונים סלולריים.</string>
     <string name="youtube_request_rejected">YouTube Music דחתה את הבקשה. נסה להתחבר שוב.</string>
+
+    <string name="playback">השמעה</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">מראה</string>
+    <string name="performance">ביצועים</string>
+    <string name="storage">אחסון</string>
+    <string name="network">רשת</string>
+    <string name="your_data">גיבוי ושחזור</string>
+    <string name="miscellaneous">שונות</string>
+    <string name="language">שפה</string>
+    <string name="on_wifi">ב-Wi-Fi</string>
+    <string name="on_mobile_data">בנתונים סלולריים</string>
+    <string name="download_quality">איכות הורדה</string>
+    <string name="automix_performance">ביצועי Automix</string>
+    <string name="bit_perfect_output">פלט Bit-perfect</string>
+    <string name="font">גופן</string>
 </resources>

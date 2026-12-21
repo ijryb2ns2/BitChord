@@ -370,4 +370,20 @@
     <string name="connect_pair_body">請確認%1$s上也顯示此代碼。網路中已配對的裝置可以控制播放並複製外掛程式。</string>
     <string name="connect_pair_title">要與%1$s配對嗎？</string>
     <string name="connect_to_pc">連線到電腦</string>
+
+    <string name="playback">播放</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">外觀</string>
+    <string name="performance">效能</string>
+    <string name="storage">儲存空間</string>
+    <string name="network">網路</string>
+    <string name="your_data">備份與還原</string>
+    <string name="miscellaneous">其他</string>
+    <string name="language">語言</string>
+    <string name="on_wifi">使用 Wi-Fi 時</string>
+    <string name="on_mobile_data">使用移動資料時</string>
+    <string name="download_quality">下載質量</string>
+    <string name="automix_performance">Automix 效能</string>
+    <string name="bit_perfect_output">位元完美輸出</string>
+    <string name="font">字型</string>
 </resources>

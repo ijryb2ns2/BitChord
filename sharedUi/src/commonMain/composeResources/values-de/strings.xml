@@ -375,4 +375,20 @@
     <string name="webdav_upload_summary">%1$d hochgeladen · %2$d übersprungen · %3$d fehlgeschlagen</string>
     <string name="wifi_only_download_refusal">Downloads sind auf WLAN beschränkt. Schalte das in den Einstellungen aus, um mobile Daten zu nutzen.</string>
     <string name="youtube_request_rejected">YouTube Music hat die Anfrage abgelehnt. Versuche, dich erneut anzumelden.</string>
+
+    <string name="playback">Wiedergabe</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Erscheinungsbild</string>
+    <string name="performance">Leistung</string>
+    <string name="storage">Speicher</string>
+    <string name="network">Netzwerk</string>
+    <string name="your_data">Sichern und Wiederherstellen</string>
+    <string name="miscellaneous">Sonstiges</string>
+    <string name="language">Sprache</string>
+    <string name="on_wifi">Bei WLAN</string>
+    <string name="on_mobile_data">Bei mobilen Daten</string>
+    <string name="download_quality">Download-Qualität</string>
+    <string name="automix_performance">Automix-Leistung</string>
+    <string name="bit_perfect_output">Bit-perfekte Ausgabe</string>
+    <string name="font">Schriftart</string>
 </resources>

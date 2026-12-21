@@ -369,4 +369,20 @@
     <string name="webdav_upload_summary">%1$d terunggah · %2$d dilewati · %3$d gagal</string>
     <string name="wifi_only_download_refusal">Unduhan dibatasi hanya lewat Wi-Fi. Nonaktifkan itu di Pengaturan untuk menggunakan data seluler.</string>
     <string name="youtube_request_rejected">YouTube Music menolak permintaan ini. Coba masuk lagi.</string>
+
+    <string name="playback">Pemutaran</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Tampilan</string>
+    <string name="performance">Performa</string>
+    <string name="storage">Penyimpanan</string>
+    <string name="network">Jaringan</string>
+    <string name="your_data">Cadangkan dan Pulihkan</string>
+    <string name="miscellaneous">Lainnya</string>
+    <string name="language">Bahasa</string>
+    <string name="on_wifi">Saat Wi-Fi</string>
+    <string name="on_mobile_data">Saat data seluler</string>
+    <string name="download_quality">Kualitas unduhan</string>
+    <string name="automix_performance">Performa Automix</string>
+    <string name="bit_perfect_output">Output bit-perfect</string>
+    <string name="font">Font</string>
 </resources>

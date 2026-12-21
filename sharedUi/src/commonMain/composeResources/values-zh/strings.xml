@@ -369,4 +369,20 @@
     <string name="webdav_upload_summary">已上传 %1$d · 已跳过 %2$d · 失败 %3$d</string>
     <string name="wifi_only_download_refusal">下载已限制为仅使用 Wi-Fi。请在设置中关闭此项以使用移动数据。</string>
     <string name="youtube_request_rejected">YouTube Music 拒绝了此请求，请尝试重新登录。</string>
+
+    <string name="playback">播放</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">外观</string>
+    <string name="performance">性能</string>
+    <string name="storage">存储空间</string>
+    <string name="network">网络</string>
+    <string name="your_data">备份与恢复</string>
+    <string name="miscellaneous">其他</string>
+    <string name="language">语言</string>
+    <string name="on_wifi">使用 Wi-Fi 时</string>
+    <string name="on_mobile_data">使用移动数据时</string>
+    <string name="download_quality">下载质量</string>
+    <string name="automix_performance">Automix 性能</string>
+    <string name="bit_perfect_output">比特完美输出</string>
+    <string name="font">字体</string>
 </resources>

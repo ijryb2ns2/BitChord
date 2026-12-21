@@ -471,4 +471,20 @@
     <string name="wifi_only_download_refusal">Downloads are limited to Wi-Fi. Turn that off in Settings to use mobile data.</string>
     <string name="youtube_request_rejected">YouTube Music rejected the request. Try signing in again.</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
+
+    <string name="playback">Playback</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Appearance</string>
+    <string name="performance">Performance</string>
+    <string name="storage">Storage</string>
+    <string name="network">Network</string>
+    <string name="your_data">Backup and Restore</string>
+    <string name="miscellaneous">Miscellaneous</string>
+    <string name="language">Language</string>
+    <string name="on_wifi">On Wi-Fi</string>
+    <string name="on_mobile_data">On mobile data</string>
+    <string name="download_quality">Download quality</string>
+    <string name="automix_performance">Automix performance</string>
+    <string name="bit_perfect_output">Bit-perfect output</string>
+    <string name="font">Font</string>
 </resources>

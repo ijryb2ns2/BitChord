@@ -375,4 +375,20 @@
     <string name="webdav_upload_summary">%1$d envoyés · %2$d ignorés · %3$d échoués</string>
     <string name="wifi_only_download_refusal">Les téléchargements sont limités au Wi-Fi. Désactivez cette option dans les paramètres pour utiliser les données mobiles.</string>
     <string name="youtube_request_rejected">YouTube Music a rejeté la requête. Essayez de vous reconnecter.</string>
+
+    <string name="playback">Lecture</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Apparence</string>
+    <string name="performance">Performance</string>
+    <string name="storage">Stockage</string>
+    <string name="network">Réseau</string>
+    <string name="your_data">Sauvegarde et restauration</string>
+    <string name="miscellaneous">Divers</string>
+    <string name="language">Langue</string>
+    <string name="on_wifi">En Wi-Fi</string>
+    <string name="on_mobile_data">En données mobiles</string>
+    <string name="download_quality">Qualité de téléchargement</string>
+    <string name="automix_performance">Performance d\'Automix</string>
+    <string name="bit_perfect_output">Sortie bit-perfect</string>
+    <string name="font">Police</string>
 </resources>

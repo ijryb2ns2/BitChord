@@ -369,4 +369,20 @@
     <string name="webdav_upload_summary">%1$d đã tải lên · %2$d bỏ qua · %3$d thất bại</string>
     <string name="wifi_only_download_refusal">Tải xuống đang bị giới hạn chỉ qua Wi-Fi. Hãy tắt tùy chọn đó trong Cài đặt để sử dụng dữ liệu di động.</string>
     <string name="youtube_request_rejected">YouTube Music đã từ chối yêu cầu. Hãy thử đăng nhập lại.</string>
+
+    <string name="playback">Phát nhạc</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Giao diện</string>
+    <string name="performance">Hiệu năng</string>
+    <string name="storage">Bộ nhớ</string>
+    <string name="network">Mạng</string>
+    <string name="your_data">Sao lưu và khôi phục</string>
+    <string name="miscellaneous">Khác</string>
+    <string name="language">Ngôn ngữ</string>
+    <string name="on_wifi">Khi dùng Wi-Fi</string>
+    <string name="on_mobile_data">Khi dùng dữ liệu di động</string>
+    <string name="download_quality">Chất lượng tải xuống</string>
+    <string name="automix_performance">Hiệu năng Automix</string>
+    <string name="bit_perfect_output">Đầu ra bit-perfect</string>
+    <string name="font">Phông chữ</string>
 </resources>

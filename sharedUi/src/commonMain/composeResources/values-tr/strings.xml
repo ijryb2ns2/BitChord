@@ -375,4 +375,20 @@
     <string name="webdav_upload_summary">%1$d yüklendi · %2$d atlandı · %3$d başarısız</string>
     <string name="wifi_only_download_refusal">İndirmeler yalnızca Wi-Fi ile sınırlıdır. Mobil veri kullanmak için Ayarlar\'dan bunu kapatın.</string>
     <string name="youtube_request_rejected">YouTube Music isteği reddetti. Tekrar giriş yapmayı deneyin.</string>
+
+    <string name="playback">Oynatma</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Görünüm</string>
+    <string name="performance">Performans</string>
+    <string name="storage">Depolama</string>
+    <string name="network">Ağ</string>
+    <string name="your_data">Yedekleme ve Geri Yükleme</string>
+    <string name="miscellaneous">Diğer</string>
+    <string name="language">Dil</string>
+    <string name="on_wifi">Wi-Fi\'de</string>
+    <string name="on_mobile_data">Mobil veride</string>
+    <string name="download_quality">İndirme kalitesi</string>
+    <string name="automix_performance">Automix performansı</string>
+    <string name="bit_perfect_output">Bit-perfect çıkış</string>
+    <string name="font">Yazı tipi</string>
 </resources>

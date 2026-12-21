@@ -384,4 +384,20 @@
     <string name="webdav_upload_summary">Отправлено: %1$d · пропущено: %2$d · ошибок: %3$d</string>
     <string name="wifi_only_download_refusal">Загрузки ограничены сетью Wi-Fi. Отключите это в настройках, чтобы использовать мобильные данные.</string>
     <string name="youtube_request_rejected">YouTube Music отклонил запрос. Попробуйте войти снова.</string>
+
+    <string name="playback">Воспроизведение</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Внешний вид</string>
+    <string name="performance">Производительность</string>
+    <string name="storage">Хранилище</string>
+    <string name="network">Сеть</string>
+    <string name="your_data">Резервное копирование и восстановление</string>
+    <string name="miscellaneous">Разное</string>
+    <string name="language">Язык</string>
+    <string name="on_wifi">По Wi-Fi</string>
+    <string name="on_mobile_data">По мобильным данным</string>
+    <string name="download_quality">Качество загрузки</string>
+    <string name="automix_performance">Производительность Automix</string>
+    <string name="bit_perfect_output">Вывод bit-perfect</string>
+    <string name="font">Шрифт</string>
 </resources>

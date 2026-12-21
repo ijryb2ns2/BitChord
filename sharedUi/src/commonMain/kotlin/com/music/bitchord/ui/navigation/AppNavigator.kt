@@ -2,6 +2,7 @@ package com.music.bitchord.ui.navigation
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import com.music.bitchord.data.currentTimeMillis
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.ui.screens.SettingsCategory
 import com.music.bitchord.ui.screens.SettingsChoiceKind
@@ -94,7 +95,7 @@ class AppNavigator(
     // Seeded from the clock rather than zero: page state is saved under these
     // ids, and that survives process death while this navigator does not, so a
     // fresh one counting from zero would hand a new page an old one's state.
-    private var nextId = System.currentTimeMillis()
+    private var nextId = currentTimeMillis()
 
     /** Every route on the stack, bottom first. */
     val entries: List<RouteEntry> get() = stack

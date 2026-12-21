@@ -381,4 +381,20 @@
     <string name="webdav_upload_summary">Przesłano: %1$d · pominięto: %2$d · błędy: %3$d</string>
     <string name="wifi_only_download_refusal">Pobieranie jest ograniczone do Wi-Fi. Wyłącz to w Ustawieniach, aby korzystać z danych komórkowych.</string>
     <string name="youtube_request_rejected">YouTube Music odrzucił żądanie. Spróbuj zalogować się ponownie.</string>
+
+    <string name="playback">Odtwarzanie</string>
+    <string name="content_preferences">Content Preferences</string>
+    <string name="appearance">Wygląd</string>
+    <string name="performance">Wydajność</string>
+    <string name="storage">Pamięć masowa</string>
+    <string name="network">Sieć</string>
+    <string name="your_data">Kopia zapasowa i przywracanie</string>
+    <string name="miscellaneous">Różne</string>
+    <string name="language">Język</string>
+    <string name="on_wifi">Na Wi-Fi</string>
+    <string name="on_mobile_data">Na danych komórkowych</string>
+    <string name="download_quality">Jakość pobierania</string>
+    <string name="automix_performance">Wydajność Automix</string>
+    <string name="bit_perfect_output">Wyjście bit-perfect</string>
+    <string name="font">Czcionka</string>
 </resources>
