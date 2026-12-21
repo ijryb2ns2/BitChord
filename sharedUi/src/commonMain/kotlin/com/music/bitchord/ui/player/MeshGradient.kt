@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.AccessOrderLru
+
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -374,9 +376,7 @@ internal fun rememberArtworkColors(
 }
 
 // Keep quantized still palettes ready for ambient handoff, not just their 128px decodes.
-private val artworkPaletteCache = object : LinkedHashMap<String, MeshPalette>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, MeshPalette>) = size > 8
-}
+private val artworkPaletteCache = AccessOrderLru<String, MeshPalette>(max = 8)
 
 internal fun cachedArtworkPalette(imageUrl: String?): MeshPalette? = imageUrl?.let(artworkPaletteCache::get)
 

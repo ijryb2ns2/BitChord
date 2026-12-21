@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.components.AccessOrderLru
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -577,9 +579,7 @@ private const val FULL_BLUR_PASSES = 3
 /** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
 internal fun cachedFullArtworkBlur(imageUrl: String?): ImageBitmap? = imageUrl?.let(fullBlurCache::get)
 
-private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
-}
+private val fullBlurCache = AccessOrderLru<String, ImageBitmap>(max = 8)
 
 /** Three small box passes approximate a broad Gaussian blur at thumbnail scale. */
 private fun ImageBitmap.boxBlurred(passes: Int): ImageBitmap {
@@ -648,9 +648,7 @@ private fun boxBlurPass(
  * Clip frames never land here: the next one for the same URL is a different
  * picture, and there would be a new entry several times a second.
  */
-private val meshCache = object : LinkedHashMap<String, ArtworkMesh>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, ArtworkMesh>) = size > MESH_CACHE_ENTRIES
-}
+private val meshCache = AccessOrderLru<String, ArtworkMesh>(max = MESH_CACHE_ENTRIES)
 
 private suspend fun cacheStillMesh(imageUrl: String, bitmap: ImageBitmap): ArtworkMesh? {
     val found = withContext(Dispatchers.Default) { meshOf(bitmap, imageUrl.hashCode()) }

@@ -165,14 +165,99 @@ private fun isRtl(text: String): Boolean {
         val code = ch.code
         // Hebrew presentation forms
         if (code in 0xFB1D..0xFB4F) return true
-        val dir = Character.getDirectionality(ch)
-        when (dir) {
-            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
-            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> rtlCount++
-            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> ltrCount++
+        when {
+            isRtlChar(code) -> rtlCount++
+            isLtrChar(code) -> ltrCount++
         }
     }
     return rtlCount > ltrCount
+}
+
+/**
+ * `Character.getDirectionality` in the only two classes the caller counts —
+ * RIGHT_TO_LEFT and RIGHT_TO_LEFT_ARABIC — as BMP ranges over letters: the
+ * Hebrew letters, and the Arabic letters with their presentation forms.
+ * Digits, marks and neutrals fall through uncounted, as they did against the
+ * JDK's bidi table.
+ */
+private fun isRtlChar(code: Int): Boolean = when (code) {
+    // Hebrew letters (the presentation forms are caught by the fast path above).
+    in 0x05D0..0x05EA, in 0x05F0..0x05F4 -> true
+    // Arabic letters: core block letters, Syriac, Thaana, N'Ko, Samaritan,
+    // Mandaic, extended Arabic, and the presentation-form ranges.
+    in 0x0620..0x064A, in 0x066E..0x06D5, in 0x06E5..0x06E6,
+    in 0x06EE..0x06FF, in 0x0710..0x074A, in 0x0750..0x077F,
+    in 0x08A0..0x08FF, in 0xFB50..0xFDFF, in 0xFE70..0xFEFC -> true
+    else -> false
+}
+
+/**
+ * `getDirectionality(ch) == DIRECTIONALITY_LEFT_TO_RIGHT`: letters of the LTR
+ * scripts — Latin, Greek, Cyrillic, Armenian, Georgian, the Indic and
+ * South-East Asian blocks (letters and spacing vowel signs, with combining
+ * marks and digits taken out), Han, Kana and Hangul. Everything the JDK calls
+ * a neutral, a mark or a number falls through uncounted.
+ */
+private fun isLtrChar(code: Int): Boolean = when (code) {
+    in 0x0041..0x005A, in 0x0061..0x007A, 0x00AA, 0x00BA,
+    in 0x00C0..0x00D6, in 0x00D8..0x00F6, in 0x00F8..0x024F,
+    0x0259 -> true
+    // Greek: letters only — 0374/0375/037E/0385/0387 are neutrals.
+    in 0x0370..0x03FF ->
+        code != 0x0374 && code != 0x0375 && code != 0x037E && code != 0x0385 && code != 0x0387
+    // Cyrillic: 0482–0489 are the combining hundreds/thousands signs.
+    in 0x0400..0x04FF -> code !in 0x0482..0x0489
+    in 0x0531..0x0556, in 0x0561..0x0587, // Armenian
+    in 0x10A0..0x10FF, in 0x2D00..0x2D2F, // Georgian
+    in 0x2E80..0x2EFF, in 0x3001..0x303E, // radicals, CJK symbols (U+3000 is a space)
+    in 0x3400..0x4DBF, in 0x4E00..0x9FFF, in 0xF900..0xFAFF, // Han
+    in 0x3040..0x309F, in 0x30A0..0x30FF, in 0x31F0..0x31FF, // Kana
+    in 0x1100..0x11FF, in 0x3130..0x318F, in 0xA960..0xA97F, in 0xAC00..0xD7AF -> true // Hangul
+    in 0x0E01..0x0E3B, in 0x0E40..0x0E5B -> // Thai: letters and vowels, minus the Mn marks and digits
+        code != 0x0E31 && code !in 0x0E34..0x0E3A && code !in 0x0E47..0x0E4E && code !in 0x0E50..0x0E59
+    in 0x0E81..0x0EFC -> // Lao: same shape as Thai
+        code != 0x0EB1 && code !in 0x0EB4..0x0EB9 && code !in 0x0EBB..0x0EBC &&
+            code !in 0x0EC8..0x0ECE && code !in 0x0ED0..0x0ED9
+    in 0x0900..0x097F -> // Devanagari: letters and Mc vowel signs; Mn marks, digits and danda out
+        code !in 0x0900..0x0903 && code !in 0x093A..0x093C && code !in 0x0941..0x094D &&
+            code !in 0x0951..0x0954 && code !in 0x0962..0x096F
+    in 0x0980..0x09FF -> // Bengali
+        code !in 0x0980..0x0983 && code != 0x09BC && code !in 0x09C1..0x09C4 &&
+            code != 0x09CD && code !in 0x09E2..0x09EF
+    in 0x0A00..0x0A7F -> // Gurmukhi
+        code !in 0x0A00..0x0A03 && code != 0x0A3C && code !in 0x0A41..0x0A51 &&
+            code !in 0x0A70..0x0A71 && code != 0x0A75
+    in 0x0A80..0x0AFF -> // Gujarati
+        code !in 0x0A80..0x0A83 && code != 0x0ABC && code !in 0x0AC1..0x0AC8 &&
+            code != 0x0ACD && code !in 0x0AE2..0x0AEF
+    in 0x0B00..0x0B7F -> // Oriya
+        code !in 0x0B00..0x0B03 && code != 0x0B3C && code !in 0x0B41..0x0B44 &&
+            code != 0x0B4D && code !in 0x0B62..0x0B6F
+    in 0x0B80..0x0BFF -> // Tamil
+        code !in 0x0B82..0x0B83 && code !in 0x0BC0..0x0BC2 && code != 0x0BCD &&
+            code != 0x0BD7 && code !in 0x0BE6..0x0BEF
+    in 0x0C00..0x0C7F -> // Telugu
+        code !in 0x0C00..0x0C04 && code != 0x0C3C && code !in 0x0C41..0x0C48 &&
+            code != 0x0C4D && code !in 0x0C62..0x0C6F
+    in 0x0C80..0x0CFF -> // Kannada
+        code !in 0x0C80..0x0C83 && code != 0x0CBC && code !in 0x0CC1..0x0CC8 &&
+            code != 0x0CCD && code !in 0x0CE2..0x0CEF
+    in 0x0D00..0x0D7F -> // Malayalam
+        code !in 0x0D00..0x0D03 && code !in 0x0D3B..0x0D3C && code !in 0x0D41..0x0D44 &&
+            code != 0x0D4D && code !in 0x0D62..0x0D6F
+    in 0x0D80..0x0DFF -> // Sinhala
+        code !in 0x0D81..0x0D83 && code != 0x0DCA && code !in 0x0DD2..0x0DD6 &&
+            code != 0x0DDF && code !in 0x0DE6..0x0DEF
+    in 0x0F00..0x0FFF -> // Tibetan: letters, with marks, digits and punctuation out
+        code !in 0x0F71..0x0F84 && code !in 0x0F86..0x0F87 && code !in 0x0F8D..0x0FBC &&
+            code !in 0x0FBE..0x0FC6 && code != 0x0FCF && code !in 0x0FD9..0x0FDA
+    in 0x1000..0x109F -> // Myanmar: letters, minus marks and digits
+        code !in 0x1036..0x103A && code !in 0x103D..0x103E && code !in 0x1040..0x1049 &&
+            code !in 0x1056..0x1059 && code !in 0x105E..0x1060 &&
+            code != 0x1082 && code != 0x108D && code != 0x109D
+    in 0x1780..0x17FF -> // Khmer
+        code !in 0x17B4..0x17D3 && code != 0x17DD && code !in 0x17E0..0x17E9
+    else -> false
 }
 
 /** Returns the text direction for [text]: LTR by default, RTL when detected. */

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.theme
 
+import com.music.bitchord.ui.components.AccessOrderLru
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
@@ -181,9 +183,7 @@ private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
  * from composition and from the resumption of [rememberArtworkPalette]'s
  * effect, both on the main thread, so it needs no locking of its own.
  */
-private val seedCache = object : LinkedHashMap<String, Seed>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, Seed>) = size > SEED_CACHE_ENTRIES
-}
+private val seedCache = AccessOrderLru<String, Seed>(max = SEED_CACHE_ENTRIES)
 
 /** Deep enough to cover a session's browsing without holding a screenful of colours. */
 private const val SEED_CACHE_ENTRIES = 128
