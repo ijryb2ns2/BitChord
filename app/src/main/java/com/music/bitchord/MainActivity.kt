@@ -123,6 +123,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -4099,8 +4100,8 @@ private fun BitChordApp(
                             AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                             AppRoute.Equalizer -> stringResource(R.string.equalizer)
                             AppRoute.Settings -> stringResource(R.string.settings)
-                            is AppRoute.SettingsSection -> stringResource(route.category.title)
-                            is AppRoute.SettingsChoice -> stringResource(route.choice.title)
+                            is AppRoute.SettingsSection -> composeStringResource(route.category.title)
+                            is AppRoute.SettingsChoice -> composeStringResource(route.choice.title)
                             AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                             AppRoute.Replay -> stringResource(R.string.replay)
                             null -> when {

@@ -135,6 +135,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.AppIcon
 import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -476,7 +477,9 @@ fun SettingsScreen(
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
+        SettingsPageTitle(
+            section?.let { composeStringResource(it.title) } ?: stringResource(R.string.settings),
+        )
         if (section == null) {
             SearchField(
                 query = searchQuery,
@@ -3198,7 +3201,7 @@ private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = category.icon,
-                title = stringResource(category.title),
+                title = composeStringResource(category.title),
                 onClick = { onOpen(category) },
             )
         }
@@ -3226,7 +3229,7 @@ fun SettingsChoicePage(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(choice.title))
+        SettingsPageTitle(composeStringResource(choice.title))
         when (choice) {
             SettingsChoiceKind.AUDIO_QUALITY_WIFI, SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> {
                 val wifi = choice == SettingsChoiceKind.AUDIO_QUALITY_WIFI

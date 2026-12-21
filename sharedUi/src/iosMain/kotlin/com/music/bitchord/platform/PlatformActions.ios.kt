@@ -3,8 +3,6 @@
 package com.music.bitchord.platform
 
 import kotlinx.cinterop.useContents
-import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSURL
 import platform.Foundation.*
 import platform.QuartzCore.*
@@ -30,34 +28,18 @@ private fun presentFromRoot(controller: UIViewController) {
 
 actual fun showToast(text: String) {
     dispatch_async(dispatch_get_main_queue()) {
-        val window = UIApplication.sharedApplication.keyWindow ?: return@dispatch_async
-        val label = UILabel()
-        label.numberOfLines = 0
-        label.textAlignment = NSTextAlignmentCenter
-        label.textColor = UIColor.whiteColor
-        label.backgroundColor = UIColor.colorWithRed(0.11, green = 0.11, blue = 0.13, alpha = 0.95)
-        label.text = text
-        label.layer.cornerRadius = 16.0
-        label.layer.masksToBounds = true
-        window.addSubview(label)
-        val screenW = window.bounds.useContents { size.width }
-        val screenH = window.bounds.useContents { size.height }
-        val maxW = screenW - 48.0
-        val fit = label.sizeThatFits(CGSizeMake(maxW, 1000.0))
-        val w = fit.useContents { width } + 32.0
-        val h = fit.useContents { height } + 24.0
-        label.frame = CGRectMake((screenW - w) / 2.0, screenH - h - 120.0, w, h)
-        UIView.animateWithDuration(
-            duration = 0.25,
-            animations = { label.alpha = 0.7 },
-            completion = {
-                UIView.animateWithDuration(
-                    duration = 0.3,
-                    animations = { label.alpha = 0.0 },
-                    completion = { label.removeFromSuperview() },
-                )
-            },
+        val alert = UIAlertController.createWithTitle(
+            title = null,
+            message = text,
+            preferredStyle = UIAlertControllerStyleAlert,
         )
+        presentFromRoot(alert)
+        NSTimer.scheduledTimerWithTimeInterval(
+            interval = 1.5,
+            repeats = false,
+        ) { _ ->
+            alert.dismissViewControllerAnimated(true, completion = null)
+        }
     }
 }
 
@@ -81,13 +63,9 @@ actual fun shareText(text: String) {
         val popover = controller.popoverPresentationController
         val root = rootViewController()
         if (popover != null && root != null) {
+            // sourceView alone: the popover's default rect is the view's bounds,
+            // which anchors the sheet without writing a CGRect from Kotlin.
             popover.sourceView = root.view
-            popover.sourceRect = CGRectMake(
-                root.view.bounds.useContents { size.width } / 2.0,
-                root.view.bounds.useContents { size.height } / 2.0,
-                1.0,
-                1.0,
-            )
         }
         presentFromRoot(controller)
     }
