@@ -1,5 +1,7 @@
 package com.music.bitchord.data.innertube
 
+import com.music.bitchord.data.urlDecode
+
 import com.music.bitchord.data.putIfAbsent
 import com.music.bitchord.auth.normalizeDataSyncId
 import com.music.bitchord.data.model.Account
@@ -442,7 +444,7 @@ object InnertubeParser {
         return WatchTarget(
             playlistId = playlistId,
             videoId = endpoint.s("videoId"),
-            params = endpoint.s("params")?.let { java.net.URLDecoder.decode(it, "UTF-8") },
+            params = endpoint.s("params")?.let { urlDecode(it) },
         )
     }
 

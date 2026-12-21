@@ -719,7 +719,7 @@ object Innertube {
     /** Timed caption transcript used as a last-resort lyrics source. */
     suspend fun transcript(videoId: String): JsonObject = postMusic("get_transcript") {
         // get_transcript expects a tiny protobuf: field 1, length, video id.
-        val bytes = byteArrayOf(10, videoId.toByteArray().size.toByte()) + videoId.toByteArray()
+        val bytes = byteArrayOf(10, videoId.encodeToByteArray().size.toByte()) + videoId.encodeToByteArray()
         put("params", Base64.encode(bytes))
     }
 
@@ -1382,7 +1382,7 @@ object Innertube {
 
     private fun sapisidHash(sapisid: String, origin: String = MUSIC_ORIGIN): String {
         val timestamp = currentTimeMillis() / 1000
-        val digest = sha1("$timestamp $sapisid $origin".toByteArray())
+        val digest = sha1("$timestamp $sapisid $origin".encodeToByteArray())
             .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
         return "SAPISIDHASH ${timestamp}_$digest"
     }

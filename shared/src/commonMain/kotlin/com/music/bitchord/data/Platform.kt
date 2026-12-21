@@ -112,3 +112,16 @@ fun formatOneDecimal(value: Float): String {
     // switch to scientific notation.
     return sign + rounded.toString()
 }
+
+/**
+ * `java.net.URLDecoder.decode(value, "UTF-8")` — percent escapes decoded as
+ * UTF-8 bytes, `+` read as a space. Innertube's `params` travel this way.
+ */
+expect fun urlDecode(value: String): String
+
+/**
+ * The dispatcher blocking I/O is launched on — `Dispatchers.IO` on the JVM
+ * targets. iOS has no bounded IO pool of its own, so its actual hands back
+ * the default pool instead.
+ */
+expect fun ioDispatcher(): kotlinx.coroutines.Dispatcher

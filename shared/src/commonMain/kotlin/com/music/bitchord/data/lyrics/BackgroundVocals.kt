@@ -114,7 +114,7 @@ internal fun lrcRows(lrc: String, isLead: (String) -> Boolean): List<LrcRow> {
  */
 internal fun LyricLine.withBackgroundRows(bodies: List<String>): LyricLine =
     bodies.fold(this) { line, body ->
-        val backing = LrcLib.backgroundLine(body, line.timeMs) ?: return@fold line
+        val backing = backgroundLine(body, line.timeMs) ?: return@fold line
         val merged = line.background?.let { earlier ->
             LyricLine(
                 timeMs = minOf(earlier.timeMs, backing.timeMs),

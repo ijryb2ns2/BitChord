@@ -243,14 +243,14 @@ class ContextRegistry(
     ): AppendResult {
         var callbackSnapshot: ContextSnapshot? = null
         val result = lock.withLock {
-            val state = active ?: return@synchronized AppendResult(
+            val state = active ?: return@withLock AppendResult(
                 status = AppendStatus.NO_ACTIVE_CONTEXT,
                 snapshot = null,
             )
             if (state.contextToken != contextToken ||
                 (expectedVersion != null && state.version != expectedVersion)
             ) {
-                return@synchronized AppendResult(
+                return@withLock AppendResult(
                     status = AppendStatus.STALE_CONTEXT,
                     snapshot = state.snapshot(),
                 )
@@ -258,7 +258,7 @@ class ContextRegistry(
 
             val added = newSongs(state.songs, songs)
             if (added.isEmpty()) {
-                return@synchronized AppendResult(
+                return@withLock AppendResult(
                     status = AppendStatus.NO_NEW_SONGS,
                     snapshot = state.snapshot(),
                 )
@@ -305,14 +305,14 @@ class ContextRegistry(
      */
     fun claimContinuation(expectedContextToken: String? = null): ContinuationRequest? =
         lock.withLock {
-            val state = active ?: return@synchronized null
+            val state = active ?: return@withLock null
             if (expectedContextToken != null && state.contextToken != expectedContextToken) {
-                return@synchronized null
+                return@withLock null
             }
             if (state.continuationState != ContinuationState.AVAILABLE ||
                 state.continuationToken == null
             ) {
-                return@synchronized null
+                return@withLock null
             }
 
             val request = ContinuationRequest(
@@ -340,7 +340,7 @@ class ContextRegistry(
         val result = lock.withLock {
             val state = active
             if (state == null || !state.matches(request)) {
-                return@synchronized staleResult(state)
+                return@withLock staleResult(state)
             }
 
             val nextToken = page.continuationToken.normalizedToken()
@@ -357,7 +357,7 @@ class ContextRegistry(
                 state.request = null
                 state.continuationState = ContinuationState.BLOCKED
                 state.diagnostic = diagnostic
-                return@synchronized ContinuationResult(
+                return@withLock ContinuationResult(
                     status = ContinuationResultStatus.REJECTED_NO_PROGRESS,
                     snapshot = state.snapshot(),
                     diagnostic = diagnostic,
@@ -394,7 +394,7 @@ class ContextRegistry(
         lock.withLock {
             val state = active
             if (state == null || !state.matches(request)) {
-                return@synchronized staleResult(state)
+                return@withLock staleResult(state)
             }
 
             state.request = null

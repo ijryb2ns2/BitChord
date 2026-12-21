@@ -1317,7 +1317,7 @@ object YtMusicRepository {
     private const val HISTORY_MEMO_MS = 120_000L
 
     private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher()) {
             runCatching { block() }.recoverCatching { failure ->
                 // Context cookies can rotate while a process is alive. Refresh
                 // once and retry; never loop or silently sign the listener out.

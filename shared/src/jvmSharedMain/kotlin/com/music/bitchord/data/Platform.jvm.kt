@@ -54,3 +54,7 @@ actual object PlatformLocale {
     actual fun titlecaseFirstChar(char: Char, inLanguageTag: String): String =
         char.titlecase(Locale.forLanguageTag(inLanguageTag))
 }
+
+actual fun urlDecode(value: String): String = java.net.URLDecoder.decode(value, "UTF-8")
+
+actual fun ioDispatcher(): kotlinx.coroutines.Dispatcher = kotlinx.coroutines.Dispatchers.IO

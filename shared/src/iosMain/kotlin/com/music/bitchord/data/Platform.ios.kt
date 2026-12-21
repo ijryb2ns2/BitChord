@@ -308,3 +308,14 @@ actual object PlatformLocale {
         return (text as NSString).capitalizedStringWithLocale(locale)
     }
 }
+
+// ── URL & dispatching ─────────────────────────────────────────────────────────
+
+actual fun urlDecode(value: String): String {
+    // '+' is a space before anything else — java.net.URLDecoder reads it so,
+    // while Foundation's decoder would leave the plus standing.
+    val unplus = value.replace('+', ' ')
+    return (unplus as NSString).stringByRemovingPercentEncoding ?: unplus
+}
+
+actual fun ioDispatcher(): kotlinx.coroutines.Dispatcher = kotlinx.coroutines.Dispatchers.Default

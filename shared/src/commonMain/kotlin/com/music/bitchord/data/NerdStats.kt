@@ -183,9 +183,16 @@ object NerdStats {
      * digits rather than one decimal place, since the DSD rates are all
      * multiples of 44.1 kHz and rounding them makes them unrecognisable.
      */
-    fun megahertzLabel(hz: Int): String? =
-        if (hz < 1_000_000) null
-        else java.math.BigDecimal(hz).movePointLeft(6).stripTrailingZeros().toPlainString() + " MHz"
+    fun megahertzLabel(hz: Int): String? {
+        if (hz < 1_000_000) return null
+        // `BigDecimal(hz).movePointLeft(6).stripTrailingZeros().toPlainString()`,
+        // spelled out for common code: the whole megahertz, then the remainder
+        // padded to six digits with its trailing zeros trimmed off.
+        val units = hz / 1_000_000
+        val frac = hz % 1_000_000
+        if (frac == 0) return "$units MHz"
+        return "$units.${frac.toString().padStart(6, '0').trimEnd('0')} MHz"
+    }
 
     fun isDolbyAtmosMime(mimeType: String?): Boolean =
         mimeType != null &&

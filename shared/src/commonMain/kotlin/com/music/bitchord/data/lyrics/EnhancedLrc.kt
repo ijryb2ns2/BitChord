@@ -107,8 +107,23 @@ object EnhancedLrc {
      */
     private fun codePoint(match: MatchResult, radix: Int): String {
         val value = match.groupValues[1].toIntOrNull(radix)
-        return if (value != null && Character.isValidCodePoint(value)) String(Character.toChars(value)) else match.value
+        return if (value != null && value in 0..0x10FFFF) codePointString(value) else match.value
     }
+
+    /**
+     * `Character.toChars`, spelled out for common code: one char below the
+     * BMP, the surrogate pair above it — and, like the Java original, a lone
+     * surrogate inside the surrogate range passes through as itself.
+     */
+    private fun codePointString(value: Int): String =
+        if (value <= 0xFFFF) value.toChar().toString()
+        else {
+            val offset = value - 0x10000
+            CharArrayOf(
+                ((offset shr 10) + 0xD800).toChar(),
+                ((offset and 0x3FF) + 0xDC00).toChar(),
+            ).concatToString()
+        }
 
     private const val TAIL_MS = 800L
 }
