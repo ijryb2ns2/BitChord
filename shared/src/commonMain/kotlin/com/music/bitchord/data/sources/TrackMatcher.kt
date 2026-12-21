@@ -377,7 +377,7 @@ object TrackMatcher {
     )
 
     internal fun parseTitle(raw: String, artist: String = ""): TitleParts {
-        val versions = sortedSetOf<String>()
+        val versions = mutableSetOf<String>()
         val context = mutableSetOf<String>()
         var text = normalize(raw)
 
@@ -441,7 +441,7 @@ object TrackMatcher {
         // words. Standard word splitting and non-alphanumeric filtering fragment
         // these titles into empty or broken strings, so CJK titles keep their
         // raw character sequence intact (stripping only punctuation and whitespace).
-        val containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
+        val containsCJK = text.any { isCjkChar(it) }
 
         var words = text.split(WORD_SPLIT)
             .map { it.replace(NON_ALNUM, "") }
@@ -473,7 +473,9 @@ object TrackMatcher {
         return TitleParts(
             words = words,
             core = coreString,
-            versions = versions,
+            // Sorted here because TitleParts iterates it into the search
+            // query: insertion order would differ from the TreeSet the JVM build used.
+            versions = versions.sorted().toMutableSet(),
             context = context,
         )
     }
@@ -534,9 +536,7 @@ object TrackMatcher {
         return false
     }
 
-    private fun containsCJKChar(text: String): Boolean = text.any {
-        Character.UnicodeBlock.of(it) in CJK_BLOCKS
-    }
+    private fun containsCJKChar(text: String): Boolean = text.any { isCjkChar(it) }
 
     /** Whether [text] is nothing but (part of) [artist] — the "Artist - Title" upload shape. */
     private fun isArtistName(text: String, artist: String): Boolean {
@@ -579,9 +579,9 @@ object TrackMatcher {
         text.forEach { c ->
             when {
                 c == 'ı' -> append('i')
-                c.code < 0x80 || Character.UnicodeScript.of(c.code) != Character.UnicodeScript.LATIN -> append(c)
+                c.code < 0x80 || !isLatinScript(c.code) -> append(c)
                 else -> normalizeNfd(c.toString()).forEach {
-                    if (Character.getType(it) != Character.NON_SPACING_MARK.toInt()) append(it)
+                    if (!isNonSpacingMark(it)) append(it)
                 }
             }
         }
@@ -873,12 +873,43 @@ object TrackMatcher {
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3
 
-    private val CJK_BLOCKS = setOf(
-        Character.UnicodeBlock.HIRAGANA,
-        Character.UnicodeBlock.KATAKANA,
-        Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS,
-        Character.UnicodeBlock.HANGUL_SYLLABLES,
-    )
+    /** The four UnicodeBlocks the old CJK set held, as the ranges they cover. */
+    private fun isCjkChar(c: Char): Boolean = when (c.code) {
+        in 0x3040..0x309F, // HIRAGANA
+        in 0x30A0..0x30FF, // KATAKANA
+        in 0x4E00..0x9FFF, // CJK_UNIFIED_IDEOGRAPHS
+        in 0xAC00..0xD7AF -> true // HANGUL_SYLLABLES
+        else -> false
+    }
+
+    /**
+     * `UnicodeScript.of(code) == LATIN`, for the BMP: the ranges Script.txt
+     * assigns to Latin. Only reached by characters that decompose, and every
+     * decomposing Latin letter sits in one of them.
+     */
+    private fun isLatinScript(code: Int): Boolean = when (code) {
+        in 0x0041..0x005A, in 0x0061..0x007A, // ASCII letters
+        0x00AA, 0x00BA,
+        in 0x00C0..0x00D6, in 0x00D8..0x00F6, in 0x00F8..0x02B8,
+        in 0x1E00..0x1EFF, in 0x2C60..0x2C7F, in 0xA720..0xA7FF,
+        in 0xFB00..0xFB06, in 0xFF21..0xFF3A, in 0xFF41..0xFF5A -> true
+        else -> false
+    }
+
+    /**
+     * `getType(c) == NON_SPACING_MARK` for the marks a Latin decomposition can
+     * carry — the combining-diacritical blocks. Non-Latin marks never reach
+     * this: foldLatin keeps every other script as written.
+     */
+    private fun isNonSpacingMark(c: Char): Boolean = when (c.code) {
+        in 0x0300..0x036F, in 0x0483..0x0489, in 0x0591..0x05BD,
+        in 0x0610..0x061A, in 0x064B..0x065F, 0x0670,
+        in 0x06D6..0x06DC, in 0x0900..0x0902, in 0x093A..0x093C,
+        in 0x0941..0x0948, 0x094D, in 0x0951..0x0957,
+        in 0x1AB0..0x1AFF, in 0x1DC0..0x1DFF, in 0x20D0..0x20FF,
+        in 0xFE20..0xFE2F -> true
+        else -> false
+    }
 
     private val BRACKETED = Regex("""[(\[]([^()\[\]]*)[)\]]""")
     private val DASH = Regex("""\s+[-–—|]+\s+""")

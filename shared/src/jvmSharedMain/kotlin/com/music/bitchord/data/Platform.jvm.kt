@@ -51,11 +51,29 @@ actual class ConcurrentHashMap<K, V> actual constructor() : MutableMap<K, V> {
 
     actual fun putIfAbsent(key: K, value: V): V? = delegate.putIfAbsent(key, value)
 
-    actual fun computeIfAbsent(key: K, mappingFunction: (K) -> V): V =
-        delegate.computeIfAbsent(key) { mappingFunction(it) }
+    // Manual rather than delegate.computeIfAbsent/merge: java.util.function's
+    // SAM types actualize against the expect's plain Kotlin function types only
+    // under a nullability mismatch (V vs V & Any). The bodies follow
+    // java.util.concurrent.ConcurrentHashMap's own semantics — and the iOS
+    // actual implements the same shapes.
+    actual fun computeIfAbsent(key: K, mappingFunction: (K) -> V): V {
+        val existing = delegate[key]
+        if (existing != null) return existing
+        val created = mappingFunction(key)
+        delegate[key] = created
+        return created
+    }
 
-    actual fun merge(key: K, value: V, remappingFunction: (V, V) -> V): V =
-        delegate.merge(key, value) { old, inc -> remappingFunction(old, inc) }
+    actual fun merge(key: K, value: V, remappingFunction: (V, V) -> V): V {
+        val existing = delegate[key]
+        if (existing == null) {
+            delegate[key] = value
+            return value
+        }
+        val merged = remappingFunction(existing, value)
+        delegate[key] = merged
+        return merged
+    }
 }
 
 actual fun <E> concurrentKeySet(): MutableSet<E> =

@@ -76,7 +76,7 @@ class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
         val power = 2f / exponent
         for (i in 1..QUARTER_STEPS) {
             val step = if (towardEdge) i else QUARTER_STEPS - i
-            val t = step * (Math.PI / 2) / QUARTER_STEPS
+            val t = step * (kotlin.math.PI / 2) / QUARTER_STEPS
             val x = cos(t).toFloat().coerceAtLeast(0f).pow(power)
             val y = sin(t).toFloat().coerceAtLeast(0f).pow(power)
             lineTo(cx + sx * r * x, cy + sy * r * y)
