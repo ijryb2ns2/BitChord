@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.ui.haptics
 
 import androidx.compose.runtime.Composable
@@ -7,15 +9,11 @@ import kotlin.concurrent.Volatile
 import platform.CoreHaptics.CHHapticEngine
 import platform.CoreHaptics.CHHapticEvent
 import platform.CoreHaptics.CHHapticEventParameter
+import platform.CoreHaptics.CHHapticEventParameterIDHapticIntensity
+import platform.CoreHaptics.CHHapticEventParameterIDHapticSharpness
 import platform.CoreHaptics.CHHapticEventTypeHapticTransient
 import platform.CoreHaptics.CHHapticPattern
 import platform.Foundation.NSLock
-
-// CoreHaptics spells these two out as `static const` in the umbrella header,
-// which the Kotlin/Native binding does not export. The values are Apple's:
-// HapticIntensity = 0, HapticSharpness = 1 (CHHapticEvents.h).
-private const val CHHapticEventParameterTypeHapticIntensity: UInt = 0u
-private const val CHHapticEventParameterTypeHapticSharpness: UInt = 1u
 
 /**
  * A handle on the device's Taptic Engine, obtained with [rememberHaptics].
@@ -144,7 +142,7 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
     private val compiled = HashMap<Haptic, CHHapticPattern>()
 
     fun play(haptic: Haptic): Boolean {
-        val pattern = synchronizedCompiled { haptic }
+        val pattern = synchronizedCompiled(haptic)
         val player = engine.createPlayerWithPattern(pattern, null) ?: return false
         player.startAtTime(0.0, null)
         return true
@@ -179,11 +177,11 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
                 eventType = CHHapticEventTypeHapticTransient,
                 parameters = listOf(
                     CHHapticEventParameter(
-                        parameterType = CHHapticEventParameterTypeHapticIntensity,
+                        parameterID = CHHapticEventParameterIDHapticIntensity,
                         value = intensity,
                     ),
                     CHHapticEventParameter(
-                        parameterType = CHHapticEventParameterTypeHapticSharpness,
+                        parameterID = CHHapticEventParameterIDHapticSharpness,
                         value = sharpness,
                     ),
                 ),
