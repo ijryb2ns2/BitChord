@@ -28,10 +28,10 @@ private fun presentFromRoot(controller: UIViewController) {
 
 actual fun showToast(text: String) {
     dispatch_async(dispatch_get_main_queue()) {
-        val alert = UIAlertController(
-            title = null,
-            message = text,
-            preferredStyle = UIAlertControllerStyleAlert,
+        val alert = UIAlertController.alertControllerWithTitle(
+            null,
+            text,
+            UIAlertControllerStyleAlert,
         )
         presentFromRoot(alert)
         NSTimer.scheduledTimerWithTimeInterval(
