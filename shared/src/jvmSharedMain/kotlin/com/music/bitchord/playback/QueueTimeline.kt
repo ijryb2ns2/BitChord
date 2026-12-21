@@ -5,14 +5,6 @@ import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.Song
 import java.util.UUID
 
-/**
- * Information about where a queue or track was started from in the UI.
- */
-data class QueueSource(
-    val title: String,
-    val type: PlaybackSourceType,
-    val id: String? = null,
-)
 
 /**
  * Result of constructing a context queue, containing the reconstructed timeline
