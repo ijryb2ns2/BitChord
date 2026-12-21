@@ -2,8 +2,9 @@ name: build-ios
 
 # The iOS port iterates here: compile the shared modules for both Apple
 # targets on every push, and keep the Android half green in the same run so a
-# platform-layer change cannot land broken on either side. The .ipa job joins
-# this workflow once the app shell exists.
+# platform-layer change cannot land broken on either side. Gradle errors are
+# echoed as ::error annotations because raw job logs are not always
+# retrievable from a sandboxed client.
 
 on:
   push:
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -31,12 +32,17 @@ jobs:
 
       - name: Compile shared + sharedUi for iOS (arm64 device & simulator)
         run: |
+          set -o pipefail
           ./gradlew \
             :shared:compileKotlinIosArm64 \
             :shared:compileKotlinIosSimulatorArm64 \
             :sharedUi:compileKotlinIosArm64 \
             :sharedUi:compileKotlinIosSimulatorArm64 \
-            --stacktrace
+            --stacktrace 2>&1 | tee /tmp/gradle-ios.log || {
+            grep -E "^e: |error: |^FAILURE|What went wrong|Caused by:|Unresolved" /tmp/gradle-ios.log \
+              | head -80 | sed 's|^|::error |'
+            exit 1
+          }
 
   android:
     name: Android compile
@@ -45,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -60,4 +66,10 @@ jobs:
           echo "ADDON_AUTH_SERVER=${{ secrets.ADDON_AUTH_SERVER }}" >> local.properties
 
       - name: Compile app (dev)
-        run: ./gradlew :app:compileDevDebugKotlin --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileDevDebugKotlin --stacktrace 2>&1 | tee /tmp/gradle-android.log || {
+            grep -E "^e: |error: |^FAILURE|What went wrong|Caused by:|Unresolved" /tmp/gradle-android.log \
+              | head -80 | sed 's|^|::error |'
+            exit 1
+          }
