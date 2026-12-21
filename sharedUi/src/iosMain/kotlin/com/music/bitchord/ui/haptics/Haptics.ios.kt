@@ -189,7 +189,7 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
                 duration = beat.kind.pulseMs / 1_000.0,
             )
         }
-        return CHHapticPattern(events = events, parameters = emptyList(), error = null)
+        return CHHapticPattern(events = events, parameters = emptyList<Any?>(), error = null)
     }
 
     companion object {
@@ -218,7 +218,7 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
 
         private fun probe(): HapticDevice? {
             val engine = try {
-                CHHapticEngine(error = null)
+                CHHapticEngine(andReturnError = null)
             } catch (_: Throwable) {
                 return null
             }
