@@ -385,7 +385,7 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
                 var phase = pulse.phase
                 if (beatNanos != null && blend != null) {
                     phase += dt / beatNanos
-                    val target = Math.floorMod(now - blend.beatAnchorNanos, beatNanos.toLong()) / beatNanos
+                    val target = kotlin.math.floorMod(now - blend.beatAnchorNanos, beatNanos.toLong()) / beatNanos
                     // Shortest way round the circle to where the beat should be. The very first
                     // lock snaps — nothing is showing yet — and every one after only leans.
                     val error = ((target - phase) % 1.0 + 1.5) % 1.0 - 0.5
