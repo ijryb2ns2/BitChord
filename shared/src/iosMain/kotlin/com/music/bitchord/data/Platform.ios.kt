@@ -17,7 +17,7 @@ actual fun nanoTime(): Long =
     (NSProcessInfo.processInfo.systemUptime * 1_000_000_000.0).toLong()
 
 actual fun currentTimeMillis(): Long =
-    (NSDate().timeIntervalSince1970 * 1000.0).toLong()
+    (NSDate().timeIntervalSince1970() * 1000.0).toLong()
 
 // ── Crypto & text ─────────────────────────────────────────────────────────────
 
@@ -77,7 +77,7 @@ actual fun sha1(bytes: ByteArray): ByteArray {
                 }
                 i < 60 -> {
                     f = (b and c) or (b and d) or (c and d)
-                    k = 0x8F1BBCDC
+                    k = 0x8F1BBCDC.toInt()
                 }
                 else -> {
                     f = b xor c xor d
