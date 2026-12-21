@@ -43,9 +43,9 @@ jobs:
             --console=plain --stacktrace 2>&1 | tee /tmp/gradle-ios.log || {
             matches=$(grep -E "e: |error|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied" /tmp/gradle-ios.log | head -80)
             if [ -n "$matches" ]; then
-              printf '%s\n' "$matches" | sed 's|^|::error |'
+              printf '%s\n' "$matches" | sed 's|^|::error::|'
             else
-              tail -60 /tmp/gradle-ios.log | sed 's|^|::error |'
+              tail -60 /tmp/gradle-ios.log | sed 's|^|::error::|'
             fi
             exit 1
           }
@@ -77,9 +77,9 @@ jobs:
           ./gradlew :app:compileDevDebugKotlin --console=plain --stacktrace 2>&1 | tee /tmp/gradle-android.log || {
             matches=$(grep -E "e: |error|FAILURE|What went wrong|Caused by|Could not|Exception|Unresolved|not found|Denied" /tmp/gradle-android.log | head -80)
             if [ -n "$matches" ]; then
-              printf '%s\n' "$matches" | sed 's|^|::error |'
+              printf '%s\n' "$matches" | sed 's|^|::error::|'
             else
-              tail -60 /tmp/gradle-android.log | sed 's|^|::error |'
+              tail -60 /tmp/gradle-android.log | sed 's|^|::error::|'
             fi
             exit 1
           }
