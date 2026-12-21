@@ -198,7 +198,7 @@ actual class ConcurrentHashMap<K, V> actual constructor() : MutableMap<K, V> {
     override val values: MutableCollection<V>
         get() = guarded { delegate.values.toMutableList() }
 
-    override val entries: MutableSet<MutableEntry<K, V>>
+    override val entries: MutableSet<MutableMap.MutableEntry<K, V>>
         get() = guarded { delegate.entries.mapTo(mutableSetOf()) { MutableEntryWrapper(it) } }
 
     actual fun putIfAbsent(key: K, value: V): V? = guarded {
@@ -230,7 +230,7 @@ actual class ConcurrentHashMap<K, V> actual constructor() : MutableMap<K, V> {
         }
     }
 
-    private class MutableEntryWrapper<K, V>(private val inner: MutableEntry<K, V>) : MutableEntry<K, V> {
+    private class MutableEntryWrapper<K, V>(private val inner: MutableMap.MutableEntry<K, V>) : MutableMap.MutableEntry<K, V> {
         override val key: K get() = inner.key
         override val value: V get() = inner.value
         override fun setValue(newValue: V): V = inner.setValue(newValue)
