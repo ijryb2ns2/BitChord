@@ -97,5 +97,5 @@ private fun statusBarHeightPoints(): Double {
     val scene = UIApplication.sharedApplication().connectedScenes
         .firstOrNull() as? UIWindowScene ?: return 0.0
     val manager = scene.statusBarManager ?: return 0.0
-    return manager.statusBarFrame.useContents { height } // receiver-style block
+    return manager.statusBarFrame.useContents { size.height } // CGRect fields are origin/size
 }
