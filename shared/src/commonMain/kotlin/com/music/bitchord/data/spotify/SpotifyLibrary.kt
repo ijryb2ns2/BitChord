@@ -1,9 +1,10 @@
 package com.music.bitchord.data.spotify
 
 import com.music.bitchord.data.ioDispatcher
+import kotlin.concurrent.Volatile
 import com.music.bitchord.data.platformHttpClient
-import io.ktor.client.call.bodyAsText
-import io.ktor.client.request.contentType
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.contentType
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -202,7 +203,7 @@ object SpotifyLibrary {
                 }
             }
         }
-        val response = platformHttpClient().post(GQL) {
+        val response = platformHttpClient {}.post(GQL) {
             contentType(ContentType.Application.Json)
             headers.forEach { (name, value) -> header(name, value) }
             setBody(body.toString())

@@ -3,7 +3,7 @@ package com.music.bitchord.data.spotify
 import com.music.bitchord.data.PlatformLock
 import com.music.bitchord.data.ioDispatcher
 import com.music.bitchord.data.platformHttpClient
-import io.ktor.client.call.bodyAsText
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.URLBuilder
@@ -84,7 +84,7 @@ object SpotifyImporter {
     suspend fun fetchPlaylistTracks(playlistId: String): Pair<String, List<SpotifyImportTrack>> =
         withContext(ioDispatcher()) {
             val url = "https://open.spotify.com/embed/playlist/$playlistId"
-            val response = platformHttpClient().get(url) {
+            val response = platformHttpClient {}.get(url) {
                 header("User-Agent", USER_AGENT)
             }
             val html = response.bodyAsText()
@@ -183,7 +183,7 @@ object SpotifyImporter {
     private const val FETCH_PLAYLIST_HASH = "19ff1327c29e99c208c86d7a9d8f1929cfdf3d3202a0ff4253c821f1901aa94d"
 
     /** Tracks from [start] to the end of the playlist, a page at a time. */
-    private fun fetchRemainingTracks(
+    private suspend fun fetchRemainingTracks(
         playlistId: String,
         token: String,
         start: Int,
@@ -198,7 +198,7 @@ object SpotifyImporter {
                 parameters.append("variables", variables)
                 parameters.append("extensions", extensions)
             }.buildString()
-            val response = platformHttpClient().get(url) {
+            val response = platformHttpClient {}.get(url) {
                 header("User-Agent", USER_AGENT)
                 header("Authorization", "Bearer $token")
                 header("App-platform", "WebPlayer")
