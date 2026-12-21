@@ -8,10 +8,14 @@ import platform.CoreHaptics.CHHapticEngine
 import platform.CoreHaptics.CHHapticEvent
 import platform.CoreHaptics.CHHapticEventParameter
 import platform.CoreHaptics.CHHapticEventTypeHapticTransient
-import platform.CoreHaptics.CHHapticEventParameterTypeHapticIntensity
-import platform.CoreHaptics.CHHapticEventParameterTypeHapticSharpness
 import platform.CoreHaptics.CHHapticPattern
 import platform.Foundation.NSLock
+
+// CoreHaptics spells these two out as `static const` in the umbrella header,
+// which the Kotlin/Native binding does not export. The values are Apple's:
+// HapticIntensity = 0, HapticSharpness = 1 (CHHapticEvents.h).
+private const val CHHapticEventParameterTypeHapticIntensity: UInt = 0u
+private const val CHHapticEventParameterTypeHapticSharpness: UInt = 1u
 
 /**
  * A handle on the device's Taptic Engine, obtained with [rememberHaptics].
