@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.player
 
-import platform.Foundation.NSLock
+import platform.Foundation.* // star: NSLocale's class members arrive as extensions under K2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -20,7 +20,6 @@ import org.jetbrains.skia.Matrix33
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect as SkRect
-import platform.Foundation.NSLocale
 import platform.UIKit.UIApplication
 
 private val startNanos = nanoTime()
@@ -40,8 +39,8 @@ internal actual val supportsLyricStripMarquee: Boolean = true
 internal actual fun KeepScreenOn(enabled: Boolean) {
     DisposableEffect(enabled) {
         val app = UIApplication.sharedApplication()
-        app.isIdleTimerDisabled = enabled
-        onDispose { app.isIdleTimerDisabled = false }
+        app.idleTimerDisabled = enabled
+        onDispose { app.idleTimerDisabled = false }
     }
 }
 

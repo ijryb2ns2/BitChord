@@ -4,12 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import kotlin.concurrent.Volatile
-import platform.UIKit.UIApplication
-import platform.UIKit.UIInterfaceOrientationMask
-import platform.UIKit.UIInterfaceOrientationMaskLandscape
-import platform.UIKit.UIInterfaceOrientationMaskPortrait
-import platform.UIKit.UIWindowScene
-import platform.UIKit.UIWindowSceneGeometryPreferencesIOS
+import platform.UIKit.*
 
 /**
  * What the root view controller should report as its supported orientations
@@ -44,6 +39,7 @@ private class IosOrientation : ScreenOrientation {
         // next layout pass. Declared for both targets (deployment is 16.2).
         scene.requestGeometryUpdate(
             UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask),
+            null,
         )
     }
 }

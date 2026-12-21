@@ -7,8 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
-import platform.UIKit.UIApplication
-import platform.UIKit.UIWindowScene
+import platform.UIKit.*
 
 /**
  * What the root view controller should report for the system bars while a
