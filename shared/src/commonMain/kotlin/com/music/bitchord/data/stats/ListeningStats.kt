@@ -177,12 +177,12 @@ object ListeningStats {
             if (countsAsPlay) track.plays++
 
             // Day-level sub-bucket for the track.
-            val trackDay = bucket.trackDays.computeIfAbsent(dayKey) { DayStats() }
+            val trackDay = bucket.trackDays.getOrPut(dayKey) { DayStats() }
             trackDay.ms += playedMs
             if (countsAsPlay) trackDay.plays++
 
             // Also populate per-entity days map so weekRange() can read it.
-            track.days.computeIfAbsent(dayKey) { DayStats() }.also { d ->
+            track.days.getOrPut(dayKey) { DayStats() }.also { d ->
                 d.ms += playedMs
                 if (countsAsPlay) d.plays++
             }
@@ -216,12 +216,12 @@ object ListeningStats {
                 if (artist.id == null) artist.id = song.artistId
 
                 // Day-level sub-bucket for the artist.
-                val artistDay = bucket.artistDays.computeIfAbsent(dayKey) { DayStats() }
+                val artistDay = bucket.artistDays.getOrPut(dayKey) { DayStats() }
                 artistDay.ms += playedMs
                 if (countsAsPlay) artistDay.plays++
 
                 // Also populate per-entity days map so weekRange() can read it.
-                artist.days.computeIfAbsent(dayKey) { DayStats() }.also { d ->
+                artist.days.getOrPut(dayKey) { DayStats() }.also { d ->
                     d.ms += playedMs
                     if (countsAsPlay) d.plays++
                 }
@@ -239,12 +239,12 @@ object ListeningStats {
                 if (album.id == null) album.id = song.albumId
 
                 // Day-level sub-bucket for the album.
-                val albumDay = bucket.albumDays.computeIfAbsent(dayKey) { DayStats() }
+                val albumDay = bucket.albumDays.getOrPut(dayKey) { DayStats() }
                 albumDay.ms += playedMs
                 if (countsAsPlay) albumDay.plays++
 
                 // Also populate per-entity days map so weekRange() can read it.
-                album.days.computeIfAbsent(dayKey) { DayStats() }.also { d ->
+                album.days.getOrPut(dayKey) { DayStats() }.also { d ->
                     d.ms += playedMs
                     if (countsAsPlay) d.plays++
                 }
@@ -1046,7 +1046,7 @@ data class TrackEntry(
         // Merge per-day sub-buckets.
         if (other.days.isNotEmpty()) {
             other.days.forEach { (dateKey, stats) ->
-                days.computeIfAbsent(dateKey) { DayStats() }.also { existing ->
+                days.getOrPut(dateKey) { DayStats() }.also { existing ->
                     existing.ms += stats.ms
                     existing.plays += stats.plays
                 }
@@ -1107,7 +1107,7 @@ data class NameEntry(
         // Merge per-day sub-buckets.
         if (other.days.isNotEmpty()) {
             other.days.forEach { (dateKey, stats) ->
-                days.computeIfAbsent(dateKey) { DayStats() }.also { existing ->
+                days.getOrPut(dateKey) { DayStats() }.also { existing ->
                     existing.ms += stats.ms
                     existing.plays += stats.plays
                 }
