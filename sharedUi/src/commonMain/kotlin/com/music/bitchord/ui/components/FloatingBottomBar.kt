@@ -145,6 +145,10 @@ internal fun tabLabelStyle(): TextStyle =
  * enough that the tap and the arrival feel like one event.
  */
 internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
+/** The hairline that catches light along the pill's edge — the value LiquidGlass keeps for the bars that draw real glass. */
+private val GLASS_EDGE_WIDTH = 0.5.dp
+
+private val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
 /**
  * How far the indicator elongates along its travel, at full stride.
@@ -185,6 +189,10 @@ fun FloatingBottomBar(
     reduceAnimationFlow: StateFlow<Boolean>,
     /** `LocalLiquidGlassEnabled && isGlassSupported()` on Android; false where there is no glass. */
     liquidGlass: Boolean,
+    /** The glass surface Android draws over the pill when [liquidGlass]; a plain modifier where there is none. */
+    glassSurface: @Composable (RoundedCornerShape) -> Modifier = { Modifier },
+    /** Glass mode's adaptive content tint; null where the platform has no glass to read a luminance off. */
+    glassContentTint: (@Composable () -> Color)? = null,
     modifier: Modifier = Modifier,
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
@@ -264,7 +272,7 @@ fun FloatingBottomBar(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    glassSurface(pillShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -348,8 +356,7 @@ fun FloatingBottomBar(
             // contrast against it. Glass mode reads luminance off the surface
             // color instead and picks pure black or white, same as the tint
             // Echo's floating nav bar uses for its own liquid glass.
-            val glassTint = glassContentColor()
-            val adaptiveTint = if (useGlass) glassTint else null
+            val adaptiveTint = if (useGlass) glassContentTint?.invoke() else null
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,

@@ -286,6 +286,8 @@ import com.music.bitchord.ui.components.FloatingBarsTapGuard
 import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.bitchord.ui.components.FloatingBottomBar
+import com.music.bitchord.ui.components.liquidGlass
+import com.music.bitchord.ui.components.glassContentColor
 import com.music.bitchord.ui.components.GlassNavBar
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.FrostedTopBar
@@ -4560,6 +4562,8 @@ private fun BitChordApp(
                             reduceDynamicBlurFlow = AppSettings.reduceDynamicBlur,
                             reduceAnimationFlow = AppSettings.reduceAnimation,
                             liquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported(),
+                            glassSurface = { shape -> Modifier.liquidGlass(shape = shape) },
+                            glassContentTint = { glassContentColor() },
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
                         )
