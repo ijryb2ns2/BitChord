@@ -1,24 +1,20 @@
 package com.music.bitchord.ui.theme
 
-import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.PlatformLocale
+import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.Font
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -66,11 +62,11 @@ private val LightColors = lightColorScheme(
  * nearest one listed.
  */
 val SFProDisplay = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_regular, FontWeight.W500),
-    Font(R.font.sf_pro_display_medium, FontWeight.W600),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
-    Font(R.font.sf_pro_display_bold, FontWeight.W800),
+    Font(Res.font.sf_pro_display_regular, FontWeight.W400),
+    Font(Res.font.sf_pro_display_regular, FontWeight.W500),
+    Font(Res.font.sf_pro_display_medium, FontWeight.W600),
+    Font(Res.font.sf_pro_display_semibold, FontWeight.W700),
+    Font(Res.font.sf_pro_display_bold, FontWeight.W800),
 )
 
 /*
@@ -100,11 +96,11 @@ private val BitChordTypography = Typography(
  * [AppFont.LEGACY].
  */
 val SFProDisplayLegacy = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_medium, FontWeight.W500),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
-    Font(R.font.sf_pro_display_bold, FontWeight.W700),
-    Font(R.font.sf_pro_display_heavy, FontWeight.W800),
+    Font(Res.font.sf_pro_display_regular, FontWeight.W400),
+    Font(Res.font.sf_pro_display_medium, FontWeight.W500),
+    Font(Res.font.sf_pro_display_semibold, FontWeight.W600),
+    Font(Res.font.sf_pro_display_bold, FontWeight.W700),
+    Font(Res.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
 // Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
@@ -125,11 +121,11 @@ private val LegacyTypography = Typography(
  * Letter spacing stays at 0 so cursive Persian letters stay joined cleanly.
  */
 val Vazirmatn = FontFamily(
-    Font(R.font.vazirmatn_regular, FontWeight.W400),
-    Font(R.font.vazirmatn_medium, FontWeight.W500),
-    Font(R.font.vazirmatn_semibold, FontWeight.W600),
-    Font(R.font.vazirmatn_bold, FontWeight.W700),
-    Font(R.font.vazirmatn_extrabold, FontWeight.W800),
+    Font(Res.font.vazirmatn_regular, FontWeight.W400),
+    Font(Res.font.vazirmatn_medium, FontWeight.W500),
+    Font(Res.font.vazirmatn_semibold, FontWeight.W600),
+    Font(Res.font.vazirmatn_bold, FontWeight.W700),
+    Font(Res.font.vazirmatn_extrabold, FontWeight.W800),
 )
 
 private val VazirmatnTypography = Typography(
@@ -169,7 +165,7 @@ fun BitChordTheme(
     font: AppFont = AppFont.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
+    val isPersian = PlatformLocale.defaultTag().startsWith("fa")
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = when {
@@ -191,16 +187,3 @@ fun BitChordTheme(
  * its own stable light-icon value and paints contrast behind it; every other
  * surface follows the theme. Hence a parameter rather than reading it here.
  */
-@Composable
-fun SystemBarIcons(dark: Boolean) {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    val window = findWindow(view) ?: return
-    SideEffect {
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = dark
-            isAppearanceLightNavigationBars = dark
-        }
-    }
-}
-

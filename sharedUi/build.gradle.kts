@@ -53,8 +53,18 @@ kotlin {
     // The iOS app's UI target — same arm64-only rationale as :shared's (see
     // that block): InnerTubeX publishes iosArm64/iosSimulatorArm64, and the
     // .ipa is built on Apple Silicon runners.
-    iosArm64()
-    iosSimulatorArm64()
+    iosArm64 {
+        binaries.framework {
+            baseName = "sharedUi"
+            isStatic = true
+        }
+    }
+    iosSimulatorArm64 {
+        binaries.framework {
+            baseName = "sharedUi"
+            isStatic = true
+        }
+    }
 
     applyDefaultHierarchyTemplate()
 

@@ -36,6 +36,7 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.theme.BitChordTheme
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /*
  * Design previews for the two bars and the surfaces behind them.
@@ -172,6 +173,9 @@ private fun ChromeStack(scrolled: Boolean, withMiniPlayer: Boolean) {
                 selectedIndex = 0,
                 onTabSelected = {},
                 hazeState = hazeState,
+                reduceDynamicBlurFlow = MutableStateFlow(false),
+                reduceAnimationFlow = MutableStateFlow(false),
+                liquidGlass = false,
             )
         }
     }

@@ -4557,6 +4557,9 @@ private fun BitChordApp(
                             tabs = tabs,
                             selectedIndex = selectedTab,
                             hazeState = hazeState,
+                            reduceDynamicBlurFlow = AppSettings.reduceDynamicBlur,
+                            reduceAnimationFlow = AppSettings.reduceAnimation,
+                            liquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported(),
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
                         )
