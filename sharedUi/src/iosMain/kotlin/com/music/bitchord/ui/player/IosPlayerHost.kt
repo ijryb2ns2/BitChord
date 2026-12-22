@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.LastPlayerScreen
@@ -42,7 +43,7 @@ internal class IosPlayerSettingsSource : PlayerSettingsSource {
     override val playerTheme = MutableStateFlow(PlayerTheme.DEFAULT)
     override val lyricsBlur = MutableStateFlow(true)
     override val lyricsOffsetMs = MutableStateFlow(0)
-    override val lyricsSourceOrder = MutableStateFlow(LyricsSource.offered)
+    override val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
     override val meteredConnection = MutableStateFlow<Boolean?>(null)
     override val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
     override val preferUsbDac = MutableStateFlow(false)
