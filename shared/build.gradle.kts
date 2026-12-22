@@ -73,6 +73,10 @@ kotlin {
         commonMain.dependencies {
             // Models in this module intentionally have no Android or Compose dependency.
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+            // Dates for the Replay buckets (java.time is not on Kotlin/Native)
+            // and file storage for the same (kotlinx-io, already ktor's I/O layer).
+            api("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+            api("org.jetbrains.kotlinx:kotlinx-io-core:0.9.3")
             api("io.ktor:ktor-client-core:3.5.2")
             api("io.ktor:ktor-client-websockets:3.5.2")
             api("io.ktor:ktor-client-content-negotiation:3.5.2")

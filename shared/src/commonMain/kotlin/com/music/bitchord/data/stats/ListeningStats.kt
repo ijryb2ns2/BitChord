@@ -1,10 +1,12 @@
 package com.music.bitchord.data.stats
 
-import android.content.Context
-import android.util.Log
+import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.PlatformLock
+import com.music.bitchord.data.PlatformStorage
+import com.music.bitchord.data.ioDispatcher
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.platformCurrentTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,14 +15,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atEndOfMonth
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneId
-import java.util.Locale
 
 /**
  * What this device has listened to, kept on this device.
@@ -58,7 +60,7 @@ import java.util.Locale
  */
 object ListeningStats {
 
-    private lateinit var directory: File
+    private var directory = ""
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -75,7 +77,7 @@ object ListeningStats {
      */
     private var open: OpenBucket? = null
 
-    private val lock = Any()
+    private val lock = PlatformLock()
 
     /** Set when [open] has changes not yet on disk. */
     private var dirty = false
@@ -88,7 +90,7 @@ object ListeningStats {
      * them so a flush and a month rollover cannot be halfway into the same file
      * at once.
      */
-    private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val writer = CoroutineScope(SupervisorJob() + ioDispatcher())
     private val writeLock = Mutex()
 
     /**
@@ -109,18 +111,19 @@ object ListeningStats {
         val summary: ReplaySummary,
     )
 
-    fun init(context: Context) {
-        directory = File(context.filesDir, DIRECTORY)
+    /** [directoryPath] is the app's files directory; the bucket folder is cut from it. */
+    fun init(directoryPath: String) {
+        directory = PlatformStorage.join(directoryPath, DIRECTORY)
         // Other devices' months, added in by [summary]; see PeerListening.
-        PeerListening.init(context)
+        PeerListening.init(directoryPath)
         // Opening a month means reading and parsing it, and the first thing to
         // ask for one is the playback sampler — on the main thread, a few
         // seconds into the first track. Done here instead, it has happened long
         // before anything is playing.
-        writer.launch { synchronized(lock) { bucketFor(YearMonth.now()) } }
+        writer.launch { lock.withLock { bucketFor(YearMonth.now()) } }
     }
 
-    private val ready: Boolean get() = this::directory.isInitialized
+    private val ready: Boolean get() = directory.isNotEmpty()
 
     // ── Writing ─────────────────────────────────────────────────────────────
 
@@ -137,11 +140,12 @@ object ListeningStats {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay) return
         if (song.videoId.isBlank()) return
-        val now = System.currentTimeMillis()
-        val at = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
-        val dayKey = "${at.year}-${"%02d".format(at.monthValue)}-${"%02d".format(at.dayOfMonth)}"
-        synchronized(lock) {
-            val bucket = bucketFor(YearMonth.from(at))
+        val now = platformCurrentTimeMillis()
+        val moment = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault())
+        val date = moment.date
+        val dayKey = date.toString()
+        lock.withLock {
+            val bucket = bucketFor(YearMonth.from(date))
             val track = bucket.tracks.getOrPut(song.videoId) {
                 TrackEntry(
                     id = song.videoId,
@@ -197,7 +201,7 @@ object ListeningStats {
                 // "Cheema Y & Gur Sidhu" gets a picture of nobody and a genre of
                 // nothing.
                 ArtistFacts.noticed(name)
-                val artist = bucket.artists.getOrPut(name.lowercase(Locale.ROOT)) {
+                val artist = bucket.artists.getOrPut(name.lowercase()) {
                     NameEntry(name = name, art = song.thumbnailUrl)
                 }
                 artist.ms += playedMs
@@ -239,8 +243,8 @@ object ListeningStats {
                 }
             }
 
-            bucket.hours[at.hour] += playedMs
-            val day = at.dayOfMonth
+            bucket.hours[moment.hour] += playedMs
+            val day = date.day
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
         }
@@ -265,11 +269,12 @@ object ListeningStats {
     /** The open month as bytes-to-be, or null when nothing has changed. */
     private fun pending(): Pair<String, StoredBucket>? {
         if (!ready) return null
-        return synchronized(lock) {
-            if (!dirty) return null
-            val bucket = open ?: return null
-            dirty = false
-            bucket.key to bucket.snapshot()
+        return lock.withLock {
+            if (!dirty) null
+            else open?.let { bucket ->
+                dirty = false
+                bucket.key to bucket.snapshot()
+            }
         }
     }
 
@@ -287,17 +292,18 @@ object ListeningStats {
      */
     private suspend fun write(key: String, snapshot: StoredBucket) = writeLock.withLock {
         runCatching {
-            directory.mkdirs()
-            val file = File(directory, "$key.json")
-            val temporary = File(directory, "$key.json.tmp")
-            temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
-            if (!temporary.renameTo(file)) {
+            PlatformStorage.mkdirs(directory)
+            val file = PlatformStorage.join(directory, "$key.json")
+            val temporary = PlatformStorage.join(directory, "$key.json.tmp")
+            PlatformStorage.writeText(temporary, json.encodeToString(StoredBucket.serializer(), snapshot))
+            if (!PlatformStorage.rename(temporary, file)) {
                 // renameTo will not replace on some filesystems; the delete is
                 // the only thing standing between that and a .tmp per flush.
-                if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
+                if (PlatformStorage.delete(file) && PlatformStorage.rename(temporary, file)) Unit
+                else PlatformStorage.delete(temporary)
             }
             version++
-        }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
+        }.onFailure { DebugLog.w(TAG, "Could not write listening bucket $key", it) }
     }
 
     /** The bucket for [month], loading or creating it and retiring the last one. */
@@ -326,9 +332,9 @@ object ListeningStats {
      * files, and the one being written to is flushed first so that the page
      * agrees with what has just been playing.
      */
-    suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(Dispatchers.IO) {
+    suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(ioDispatcher()) {
         flushAndAwait()
-        val today = LocalDate.now()
+        val today = todayLocalDate()
         val facts = ArtistFacts.revision.value
         // Every input to the merge, so the cache cannot be stale: which months
         // are on disk and what is in them ([version]), what is known about the
@@ -381,9 +387,9 @@ object ListeningStats {
      * Peers are merged in exactly as [summary] does, so the year is every
      * synced device's year.
      */
-    suspend fun year(year: Int): ReplayYearData = withContext(Dispatchers.IO) {
+    suspend fun year(year: Int): ReplayYearData = withContext(ioDispatcher()) {
         flushAndAwait()
-        val today = LocalDate.now()
+        val today = todayLocalDate()
         val months = allMonths().filter { it.year == year }
         val merged = MergedBucket()
         val dayMs = HashMap<String, Long>()
@@ -393,7 +399,7 @@ object ListeningStats {
             buckets.forEach(merged::add)
             buckets.forEach { bucket ->
                 bucket.days.forEach { (day, ms) ->
-                    val date = "${bucket.month}-%02d".format(Locale.ROOT, day)
+                    val date = "${bucket.month}-${day.toString().padStart(2, '0')}"
                     dayMs[date] = (dayMs[date] ?: 0L) + ms
                 }
             }
@@ -436,9 +442,9 @@ object ListeningStats {
     /** Every month with a file, oldest first. */
     fun months(): List<YearMonth> {
         if (!ready) return emptyList()
-        val files = directory.listFiles() ?: return emptyList()
-        return files.mapNotNull { file ->
-            file.name.removeSuffix(".json").takeIf { it != file.name }
+        val files = PlatformStorage.listNames(directory)
+        return files.mapNotNull { name ->
+            name.removeSuffix(".json").takeIf { it != name }
                 ?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
         }.sorted()
     }
@@ -466,10 +472,10 @@ object ListeningStats {
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
 
     private fun read(key: String): StoredBucket? {
-        val file = File(directory, "$key.json")
-        if (!file.exists()) return null
-        return runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }
-            .onFailure { Log.w(TAG, "Discarding unreadable listening bucket $key", it) }
+        val file = PlatformStorage.join(directory, "$key.json")
+        val text = PlatformStorage.readText(file) ?: return null
+        return runCatching { json.decodeFromString(StoredBucket.serializer(), text) }
+            .onFailure { DebugLog.w(TAG, "Discarding unreadable listening bucket $key", it) }
             .getOrNull()
     }
 
@@ -487,7 +493,7 @@ object ListeningStats {
         val existing = months()
         if (existing.size > KEEP_MONTHS) {
             existing.take(existing.size - KEEP_MONTHS).forEach {
-                File(directory, "$it.json").delete()
+                PlatformStorage.delete(PlatformStorage.join(directory, "$it.json"))
             }
         }
         val bucket = open ?: return
@@ -547,20 +553,22 @@ object ListeningStats {
      */
     fun importAll(buckets: List<StoredBucket>) {
         if (!ready) return
-        synchronized(lock) {
+        lock.withLock {
             open = null
             dirty = false
-            directory.listFiles()?.forEach { it.delete() }
-            directory.mkdirs()
+            PlatformStorage.listNames(directory).forEach { PlatformStorage.delete(PlatformStorage.join(directory, it)) }
+            PlatformStorage.mkdirs(directory)
             version++
             cached = null
             buckets.forEach { bucket ->
                 val key = runCatching { YearMonth.parse(bucket.month).toString() }.getOrNull()
                     ?: return@forEach
                 runCatching {
-                    File(directory, "$key.json")
-                        .writeText(json.encodeToString(StoredBucket.serializer(), bucket))
-                }.onFailure { Log.w(TAG, "Could not import bucket $key", it) }
+                    PlatformStorage.writeText(
+                        PlatformStorage.join(directory, "$key.json"),
+                        json.encodeToString(StoredBucket.serializer(), bucket),
+                    )
+                }.onFailure { DebugLog.w(TAG, "Could not import bucket $key", it) }
             }
         }
     }
@@ -608,7 +616,7 @@ object ListeningStats {
                 // instead of sitting beside them forever.
                 artists = stored.artists
                     .map { it.copy(name = primaryArtist(it.name) ?: it.name) }
-                    .mergedBy(LinkedHashMap()) { it.name.lowercase(Locale.ROOT) },
+                    .mergedBy(LinkedHashMap()) { it.name.lowercase() },
                 albums = stored.albums.mergedBy(LinkedHashMap()) { albumKey(it.id, it.name, it.sub.orEmpty()) },
                 hours = LongArray(24) { stored.hours.getOrElse(it) { 0L } },
                 days = stored.days.toMutableMap(),
@@ -640,7 +648,7 @@ object ListeningStats {
             }
             bucket.artists.forEach { entry ->
                 val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(Locale.ROOT), lead) { a, b -> a.also { it.absorb(b) } }
+                artists.merge(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
@@ -648,7 +656,7 @@ object ListeningStats {
             }
             repeat(24) { hours[it] += bucket.hours.getOrElse(it) { 0L } }
             bucket.days.forEach { (day, ms) ->
-                val date = "${bucket.month}-%02d".format(day)
+                val date = "${bucket.month}-${day.toString().padStart(2, '0')}"
                 days[date] = (days[date] ?: 0L) + ms
             }
             if (earliest == null || bucket.month < earliest!!) earliest = bucket.month
@@ -675,7 +683,7 @@ object ListeningStats {
             }
             bucket.artists.forEach { entry ->
                 val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(Locale.ROOT), lead) { a, b -> a.also { it.absorb(b) } }
+                artists.merge(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
@@ -684,7 +692,7 @@ object ListeningStats {
             // Merge day-level sub-buckets for the flat days map and cross-month totals.
             addDaySubs(bucket)
             bucket.days.forEach { (day, ms) ->
-                val candidate = "${bucket.month}-%02d".format(day)
+                val candidate = "${bucket.month}-${day.toString().padStart(2, '0')}"
                 val date = runCatching { LocalDate.parse(candidate) }.getOrNull()
                     ?: return@forEach
                 if (date >= range.first && date <= range.second) {
@@ -737,7 +745,7 @@ object ListeningStats {
             // told apart (and for the first seconds of one, before its lookup
             // lands). A name that only ever fronts podcasts is a show, not an
             // artist; one that also has songs keeps its row.
-            fun artistKeyOf(name: String) = (primaryArtist(name) ?: name).lowercase(Locale.ROOT)
+            fun artistKeyOf(name: String) = (primaryArtist(name) ?: name).lowercase()
             val (podcastTracks, musicTracks) = tracks.values.partition { it.countsAsPodcast() }
             val showKeys = podcastTracks.mapTo(HashSet()) { artistKeyOf(it.artist) } -
                 musicTracks.mapTo(HashSet()) { artistKeyOf(it.artist) }
@@ -867,7 +875,7 @@ object ListeningStats {
      * treated as a binary by every tool that looked at it.
      */
     private fun albumKey(name: String, artist: String): String =
-        name.lowercase(Locale.ROOT) + ALBUM_KEY_SEPARATOR + artist.lowercase(Locale.ROOT)
+        name.lowercase() + ALBUM_KEY_SEPARATOR + artist.lowercase()
 
     /** @see albumKey(albumId, name, artist) — overload for keyed lookups. */
     private fun albumKey(albumId: String?, name: String, artist: String): String =
@@ -1198,21 +1206,21 @@ enum class ReplayPeriod(val chip: String) {
     /** The inclusive date range this period covers. Null for ALL_TIME. */
     fun range(today: LocalDate): Pair<LocalDate, LocalDate>? = when (this) {
         THIS_WEEK -> {
-            val start = today.with(java.time.DayOfWeek.MONDAY)
+            val start = today.startOfWeek()
             start to today
         }
         THIS_MONTH -> {
             val ym = YearMonth.from(today)
             ym.atDay(1) to ym.atEndOfMonth()
         }
-        THIS_YEAR -> LocalDate.of(today.year, 1, 1) to LocalDate.of(today.year, 12, 31)
+        THIS_YEAR -> LocalDate(today.year, 1, 1) to LocalDate(today.year, 12, 31)
         ALL_TIME -> null
     }
 
     fun covers(month: YearMonth, today: LocalDate): Boolean = when (this) {
         THIS_WEEK -> {
             val range = month.atDay(1)..month.atEndOfMonth()
-            val weekStart = today.with(java.time.DayOfWeek.MONDAY)
+            val weekStart = today.startOfWeek()
             val weekEnd = today
             !(weekEnd < range.start || weekStart > range.endInclusive)
         }
@@ -1226,8 +1234,8 @@ enum class ReplayPeriod(val chip: String) {
 
     fun label(today: LocalDate): String = when (this) {
         THIS_WEEK -> "This week"
-        THIS_MONTH -> YearMonth.from(today).month.name.lowercase(Locale.ROOT)
-            .replaceFirstChar { it.uppercase(Locale.ROOT) } + " ${today.year}"
+        THIS_MONTH -> YearMonth.from(today).month.name.lowercase()
+            .replaceFirstChar { it.uppercase() } + " ${today.year}"
         THIS_YEAR -> today.year.toString()
         ALL_TIME -> "All time"
     }

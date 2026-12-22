@@ -1,8 +1,7 @@
 package com.music.bitchord.data.stats
 
+import com.music.bitchord.data.sha256
 import kotlinx.serialization.json.Json
-import java.security.MessageDigest
-import java.util.Locale
 
 /**
  * Arithmetic on months of listening, for moving them between devices.
@@ -108,7 +107,10 @@ object BucketMath {
 
     /** Hex SHA-256 of [bytes]: what a month is recognised by between syncs. */
     fun hash(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        sha256(bytes).joinToString("") {
+            val hex = (it.toInt() and 0xFF).toString(16)
+            if (hex.length == 1) "0$hex" else hex
+        }
 
     // ---- Keys -------------------------------------------------------------
 
@@ -117,10 +119,10 @@ object BucketMath {
      * artist, lower-cased; an album by its id, or by title and artist.
      */
     private fun artistKey(entry: NameEntry): String =
-        (ListeningStats.primaryArtist(entry.name) ?: entry.name).lowercase(Locale.ROOT)
+        (ListeningStats.primaryArtist(entry.name) ?: entry.name).lowercase()
 
     private fun albumKey(entry: NameEntry): String =
-        entry.id ?: (entry.name.lowercase(Locale.ROOT) + SEPARATOR + entry.sub.orEmpty().lowercase(Locale.ROOT))
+        entry.id ?: (entry.name.lowercase() + SEPARATOR + entry.sub.orEmpty().lowercase())
 
     private val SEPARATOR = Char(31).toString()
 

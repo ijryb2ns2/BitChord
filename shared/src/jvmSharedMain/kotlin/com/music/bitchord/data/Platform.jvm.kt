@@ -16,6 +16,9 @@ actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 actual fun sha1(bytes: ByteArray): ByteArray =
     java.security.MessageDigest.getInstance("SHA-1").digest(bytes)
 
+actual fun sha256(bytes: ByteArray): ByteArray =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+
 actual fun normalizeNfd(text: String): String =
     java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
 

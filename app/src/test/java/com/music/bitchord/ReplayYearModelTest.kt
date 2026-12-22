@@ -18,7 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.time.YearMonth
+import com.music.bitchord.data.stats.YearMonth
 
 /** Pins how the Replay year story plans its run of cards and their songs. */
 class ReplayYearModelTest {

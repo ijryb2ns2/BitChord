@@ -19,6 +19,9 @@ expect fun currentTimeMillis(): Long
 /** SHA-1 digest — `MessageDigest.getInstance("SHA-1")` on the JVM targets. */
 expect fun sha1(bytes: ByteArray): ByteArray
 
+/** SHA-256 digest — `MessageDigest.getInstance("SHA-256")` on the JVM targets. */
+expect fun sha256(bytes: ByteArray): ByteArray
+
 /** Unicode Normalization Form D (canonical decomposition). */
 expect fun normalizeNfd(text: String): String
 

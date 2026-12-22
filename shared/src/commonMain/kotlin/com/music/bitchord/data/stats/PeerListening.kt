@@ -1,11 +1,10 @@
 package com.music.bitchord.data.stats
 
-import android.content.Context
-import android.util.Log
+import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.PlatformLock
+import com.music.bitchord.data.PlatformStorage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.time.YearMonth
 
 /**
  * The listening of this account's *other* devices, as last downloaded.
@@ -45,19 +44,20 @@ object PeerListening {
         encodeDefaults = true
     }
 
-    private lateinit var root: File
-    private val lock = Any()
+    private var root = ""
+    private val lock = PlatformLock()
 
-    fun init(context: Context) {
-        root = File(context.filesDir, DIRECTORY)
+    /** [rootPath] is the app's files directory; [DIRECTORY] is cut from it. */
+    fun init(rootPath: String) {
+        root = PlatformStorage.join(rootPath, DIRECTORY)
     }
 
-    private val ready: Boolean get() = this::root.isInitialized
+    private val ready: Boolean get() = root.isNotEmpty()
 
     /** Every other device with anything held, as last synced. */
-    fun peers(): List<Peer> = synchronized(lock) {
-        if (!ready) return emptyList()
-        root.listFiles()?.filter { it.isDirectory }?.mapNotNull { readIndex(it) }.orEmpty()
+    fun peers(): List<Peer> = lock.withLock {
+        if (!ready) emptyList()
+        else PlatformStorage.listDirectories(root).mapNotNull { readIndex(it) }
     }
 
     /** Every month any other device has listening in. */
@@ -67,15 +67,15 @@ object PeerListening {
         .toSet()
 
     /** Each other device's copy of [month], for adding into a Replay. */
-    fun buckets(month: String): List<StoredBucket> = synchronized(lock) {
-        if (!ready) return emptyList()
-        root.listFiles()?.filter { it.isDirectory }?.mapNotNull { dir ->
-            val file = File(dir, "$month.json")
-            if (!file.exists()) return@mapNotNull null
-            runCatching { BucketMath.decode(file.readBytes()) }
-                .onFailure { Log.w(TAG, "Discarding unreadable ${dir.name}/$month", it) }
+    fun buckets(month: String): List<StoredBucket> = lock.withLock {
+        if (!ready) emptyList()
+        else PlatformStorage.listDirectories(root).mapNotNull { dir ->
+            val file = PlatformStorage.join(dir, "$month.json")
+            if (!PlatformStorage.exists(file)) null
+            else runCatching { BucketMath.decode(PlatformStorage.readBytes(file).orEmpty()) }
+                .onFailure { DebugLog.w(TAG, "Discarding unreadable ${PlatformStorage.nameOf(dir)}/$month", it) }
                 .getOrNull()
-        }.orEmpty()
+        }
     }
 
     /**
@@ -84,14 +84,14 @@ object PeerListening {
      * Written aside and renamed, so a kill mid-write leaves the old copy.
      */
     fun putMonth(deviceId: String, name: String, updatedAt: Long, month: String, bytes: ByteArray, md5: String) {
-        synchronized(lock) {
+        lock.withLock {
             val dir = dir(deviceId)
-            val file = File(dir, "$month.json")
-            val temporary = File(dir, "$month.json.tmp")
-            temporary.writeBytes(bytes)
-            if (!temporary.renameTo(file)) {
-                file.delete()
-                temporary.renameTo(file)
+            val file = PlatformStorage.join(dir, "$month.json")
+            val temporary = PlatformStorage.join(dir, "$month.json.tmp")
+            PlatformStorage.writeBytes(temporary, bytes)
+            if (!PlatformStorage.rename(temporary, file)) {
+                PlatformStorage.delete(file)
+                PlatformStorage.rename(temporary, file)
             }
             val index = readIndex(dir) ?: Peer(deviceId)
             writeIndex(dir, index.copy(name = name, updatedAt = updatedAt, months = index.months + (month to md5)))
@@ -100,7 +100,7 @@ object PeerListening {
 
     /** Records [deviceId]'s name and sync time without touching its months. */
     fun touch(deviceId: String, name: String, updatedAt: Long) {
-        synchronized(lock) {
+        lock.withLock {
             val dir = dir(deviceId)
             val index = readIndex(dir) ?: Peer(deviceId)
             writeIndex(dir, index.copy(name = name, updatedAt = updatedAt))
@@ -109,42 +109,45 @@ object PeerListening {
 
     /** Drops [month] of [deviceId]: it no longer has it either. */
     fun removeMonth(deviceId: String, month: String) {
-        synchronized(lock) {
-            if (!ready) return
-            val dir = File(root, deviceId)
-            File(dir, "$month.json").delete()
-            readIndex(dir)?.let { writeIndex(dir, it.copy(months = it.months - month)) }
+        lock.withLock {
+            if (ready) {
+                val dir = PlatformStorage.join(root, deviceId)
+                PlatformStorage.delete(PlatformStorage.join(dir, "$month.json"))
+                readIndex(dir)?.let { writeIndex(dir, it.copy(months = it.months - month)) }
+            }
         }
     }
 
     /** Forgets [deviceId] entirely — removed from Drive, or now this phone. */
     fun removeDevice(deviceId: String) {
-        synchronized(lock) {
-            if (ready) File(root, deviceId).deleteRecursively()
+        lock.withLock {
+            if (ready) PlatformStorage.deleteRecursively(PlatformStorage.join(root, deviceId))
         }
     }
 
     /** Forgets every other device, as disconnecting from Drive does. */
     fun clear() {
-        synchronized(lock) {
-            if (ready) root.deleteRecursively()
+        lock.withLock {
+            if (ready) PlatformStorage.deleteRecursively(root)
         }
     }
 
-    private fun dir(deviceId: String): File {
+    private fun dir(deviceId: String): String {
         require(deviceId.isNotBlank() && deviceId.none { it == '/' || it == '\\' || it == '.' }) {
             "Not a device id: $deviceId"
         }
-        return File(root, deviceId).apply { mkdirs() }
+        val path = PlatformStorage.join(root, deviceId)
+        PlatformStorage.mkdirs(path)
+        return path
     }
 
-    private fun readIndex(dir: File): Peer? {
-        val file = File(dir, INDEX)
-        if (!file.exists()) return null
-        return runCatching { json.decodeFromString(Peer.serializer(), file.readText()) }.getOrNull()
+    private fun readIndex(dir: String): Peer? {
+        val file = PlatformStorage.join(dir, INDEX)
+        val text = PlatformStorage.readText(file) ?: return null
+        return runCatching { json.decodeFromString(Peer.serializer(), text) }.getOrNull()
     }
 
-    private fun writeIndex(dir: File, peer: Peer) {
-        File(dir, INDEX).writeText(json.encodeToString(Peer.serializer(), peer))
+    private fun writeIndex(dir: String, peer: Peer) {
+        PlatformStorage.writeText(PlatformStorage.join(dir, INDEX), json.encodeToString(Peer.serializer(), peer))
     }
 }
