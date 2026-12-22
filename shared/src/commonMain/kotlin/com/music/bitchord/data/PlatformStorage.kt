@@ -1,6 +1,6 @@
 package com.music.bitchord.data
 
-import kotlinx.io.IOException
+import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readByteArray
@@ -30,17 +30,19 @@ object PlatformStorage {
 
     /** `File.readText()`, or null when the file is not there. */
     fun readText(path: String): String? =
-        if (!exists(path)) null else SystemFileSystem.source(Path(path)).use { it.readString() }
+        if (!exists(path)) null
+        else SystemFileSystem.source(Path(path)).buffered().use { it.readString() }
 
     fun writeText(path: String, text: String): Unit =
-        SystemFileSystem.sink(Path(path)).use { it.writeString(text) }
+        SystemFileSystem.sink(Path(path)).buffered().use { it.writeString(text) }
 
     fun writeBytes(path: String, bytes: ByteArray): Unit =
-        SystemFileSystem.sink(Path(path)).use { it.write(bytes) }
+        SystemFileSystem.sink(Path(path)).buffered().use { it.write(bytes) }
 
     /** `File.readBytes()`, or null when the file is not there. */
     fun readBytes(path: String): ByteArray? =
-        if (!exists(path)) null else SystemFileSystem.source(Path(path)).use { it.readByteArray() }
+        if (!exists(path)) null
+        else SystemFileSystem.source(Path(path)).buffered().use { it.readByteArray() }
 
     /**
      * Rename onto [target], replacing it, `File.renameTo` with the delete
