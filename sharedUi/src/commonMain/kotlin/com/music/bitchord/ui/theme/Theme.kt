@@ -61,7 +61,8 @@ private val LightColors = lightColorScheme(
  * Compose synthesises nothing, so a weight outside these falls back to the
  * nearest one listed.
  */
-val SFProDisplay = FontFamily(
+@Composable
+fun SFProDisplay(): FontFamily = FontFamily(
     Font(Res.font.sf_pro_display_regular, FontWeight.W400),
     Font(Res.font.sf_pro_display_regular, FontWeight.W500),
     Font(Res.font.sf_pro_display_medium, FontWeight.W600),
@@ -78,7 +79,8 @@ val SFProDisplay = FontFamily(
  * nothing for semibold titles at 18 to 24. The large titles had nothing to
  * measure against and follow the same trend.
  */
-private val BitChordTypography = Typography(
+@Composable
+private fun BitChordTypography(): Typography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
@@ -88,14 +90,15 @@ private val BitChordTypography = Typography(
     bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp, letterSpacing = 0.3.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.25.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
-).withFamily(SFProDisplay)
+).withFamily(SFProDisplay())
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
  * weight a cut lighter: each weight draws its own cut, Heavy included. Kept for
  * [AppFont.LEGACY].
  */
-val SFProDisplayLegacy = FontFamily(
+@Composable
+fun SFProDisplayLegacy(): FontFamily = FontFamily(
     Font(Res.font.sf_pro_display_regular, FontWeight.W400),
     Font(Res.font.sf_pro_display_medium, FontWeight.W500),
     Font(Res.font.sf_pro_display_semibold, FontWeight.W600),
@@ -104,7 +107,8 @@ val SFProDisplayLegacy = FontFamily(
 )
 
 // Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
-private val LegacyTypography = Typography(
+@Composable
+private fun LegacyTypography(): Typography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.7).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.4).sp),
@@ -114,13 +118,14 @@ private val LegacyTypography = Typography(
     bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
-).withFamily(SFProDisplayLegacy)
+).withFamily(SFProDisplayLegacy())
 
 /**
  * Vazirmatn for Persian UI, where SF Pro Display lacks Arabic-script glyphs.
  * Letter spacing stays at 0 so cursive Persian letters stay joined cleanly.
  */
-val Vazirmatn = FontFamily(
+@Composable
+fun Vazirmatn(): FontFamily = FontFamily(
     Font(Res.font.vazirmatn_regular, FontWeight.W400),
     Font(Res.font.vazirmatn_medium, FontWeight.W500),
     Font(Res.font.vazirmatn_semibold, FontWeight.W600),
@@ -128,7 +133,8 @@ val Vazirmatn = FontFamily(
     Font(Res.font.vazirmatn_extrabold, FontWeight.W800),
 )
 
-private val VazirmatnTypography = Typography(
+@Composable
+private fun VazirmatnTypography(): Typography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp),
@@ -138,7 +144,7 @@ private val VazirmatnTypography = Typography(
     bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
-).withFamily(Vazirmatn)
+).withFamily(Vazirmatn())
 
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
 private fun Typography.withFamily(family: FontFamily) = Typography(
@@ -169,9 +175,9 @@ fun BitChordTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = when {
-            isPersian -> VazirmatnTypography
-            font == AppFont.LEGACY -> LegacyTypography
-            else -> BitChordTypography
+            isPersian -> VazirmatnTypography()
+            font == AppFont.LEGACY -> LegacyTypography()
+            else -> BitChordTypography()
         },
         content = content,
     )
