@@ -163,6 +163,15 @@ jobs:
           (cd build/ios-payload && zip -qr ../BitChord.ipa Payload)
           ls -la build/BitChord.ipa
 
+          # Self-report: the build log is not fetchable from here, so the .ipa
+          # describes itself through annotations instead.
+          APP=build/ios-payload/Payload/BitChord.app
+          echo "::notice::app top-level: $(find "$APP" -maxdepth 1 -mindepth 1 -exec basename {} \; | sort | tr '\n' ' ')"
+          echo "::notice::resource bundles: $(find "$APP" \( -name '*.bundle' -o -name '*.resources' -o -name '*.framework' \) | sed "s|$APP/||" | tr '\n' ' ')"
+          echo "::notice::binary: $(lipo -info "$APP/BitChord" 2>/dev/null || echo missing)"
+          echo "::notice::linked dylibs: $(otool -L "$APP/BitChord" 2>/dev/null | tail -n +2 | awk '{print $1}' | tr '\n' ' ')"
+          echo "::notice::icon keys: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist" 2>/dev/null | tr '\n' ' ' || echo none)"
+
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
         with:
