@@ -2,6 +2,7 @@ package com.music.bitchord.ui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ private const val TAB_SEARCH = 4
  * are fed [UiState.Loading] skeletons: the real data feeds grow in behind
  * each E4 wave, and every callback here is answered as that wiring lands.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitChordRoot() {
     BitChordTheme {
