@@ -100,7 +100,7 @@ object BucketMath {
      * field order, so the same month always hashes the same.
      */
     fun canonicalBytes(bucket: StoredBucket): ByteArray =
-        canonical.encodeToString(StoredBucket.serializer(), bucket).toByteArray()
+        canonical.encodeToString(StoredBucket.serializer(), bucket).encodeToByteArray()
 
     fun decode(bytes: ByteArray): StoredBucket =
         canonical.decodeFromString(StoredBucket.serializer(), bytes.decodeToString())

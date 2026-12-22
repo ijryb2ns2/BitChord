@@ -6,6 +6,7 @@ import com.music.bitchord.data.PlatformStorage
 import com.music.bitchord.data.ioDispatcher
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.currentTimeMillis
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow

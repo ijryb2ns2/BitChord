@@ -72,7 +72,7 @@ object PeerListening {
         else PlatformStorage.listDirectories(root).mapNotNull { dir ->
             val file = PlatformStorage.join(dir, "$month.json")
             if (!PlatformStorage.exists(file)) null
-            else runCatching { BucketMath.decode(PlatformStorage.readBytes(file).orEmpty()) }
+            else runCatching { BucketMath.decode(PlatformStorage.readBytes(file) ?: ByteArray(0)) }
                 .onFailure { DebugLog.w(TAG, "Discarding unreadable ${PlatformStorage.nameOf(dir)}/$month", it) }
                 .getOrNull()
         }
