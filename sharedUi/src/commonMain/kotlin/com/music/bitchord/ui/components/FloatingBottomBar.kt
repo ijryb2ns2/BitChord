@@ -76,19 +76,19 @@ data class BottomTab(
  * Shared with [GlassNavBar], which is meant to measure the same as this bar
  * rather than merely near it.
  */
-internal val PILL_INSET = 4.dp
+val PILL_INSET = 4.dp
 
 /**
  * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
  * than the page's own [BAR_GUTTER].
  */
-internal val NAV_BAR_GUTTER = 19.dp
+val NAV_BAR_GUTTER = 19.dp
 
 /**
  * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
  * this puts its foot 21dp off the screen's edge, where Apple's is.
  */
-internal val NAV_BAR_LIFT = 6.dp
+val NAV_BAR_LIFT = 6.dp
 
 /**
  * How far the floating bars stand off the bottom edge: the system navigation
@@ -99,7 +99,7 @@ internal val NAV_BAR_LIFT = 6.dp
  * height it has with the hint showing instead. Three-button navigation is
  * taller than the floor, so it still wins there.
  */
-internal val floatingBarInsets: WindowInsets
+val floatingBarInsets: WindowInsets
     @Composable get() = WindowInsets.navigationBars.union(WindowInsets(bottom = GESTURE_BAR_FLOOR))
 
 /** A gesture bar's inset — 45px at the test phone's 3x density. */
@@ -115,21 +115,21 @@ private val GESTURE_BAR_FLOOR = 15.dp
  * numbers are a pair: change one and the bar's height moves unless the other
  * moves against it.
  */
-internal val TAB_VERTICAL_PADDING = 6.5.dp
+val TAB_VERTICAL_PADDING = 6.5.dp
 
 /** The gap between a tab's glyph and its label, in both bars. */
-internal val TAB_ICON_LABEL_GAP = 1.dp
+val TAB_ICON_LABEL_GAP = 1.dp
 
 /**
  * A tab's glyph box. Apple's glyphs stand 21 to 24pt in a bar 61pt tall, a
  * larger share of it than these had at 25dp in 70; at 28 they come out at
  * Apple's sizes, and with the padding above the bar is 62dp.
  */
-internal val TAB_ICON_SIZE = 28.dp
+val TAB_ICON_SIZE = 28.dp
 
 /** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
 @Composable
-internal fun tabLabelStyle(): TextStyle =
+fun tabLabelStyle(): TextStyle =
     MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.5.sp)
 
 /**
@@ -144,7 +144,7 @@ internal fun tabLabelStyle(): TextStyle =
  * Stiffness 320 puts the whole movement at roughly a third of a second, quick
  * enough that the tap and the arrival feel like one event.
  */
-internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
+val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
 /** The hairline that catches light along the pill's edge — the value LiquidGlass keeps for the bars that draw real glass. */
 private val GLASS_EDGE_WIDTH = 0.5.dp
 
