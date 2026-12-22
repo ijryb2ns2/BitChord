@@ -62,13 +62,15 @@ object PlatformStorage {
     }.getOrDefault(false)
 
     /** `File.deleteRecursively()` — every entry under the directory, then it. */
-    fun deleteRecursively(path: String): Unit = runCatching {
-        if (!SystemFileSystem.exists(Path(path))) return@runCatching
-        SystemFileSystem.list(Path(path)).forEach { entry ->
-            if (SystemFileSystem.metadataOrNull(entry)?.isDirectory == true) deleteRecursively(entry.toString())
-            else SystemFileSystem.delete(entry)
+    fun deleteRecursively(path: String): Unit {
+        runCatching {
+            if (!SystemFileSystem.exists(Path(path))) return@runCatching
+            SystemFileSystem.list(Path(path)).forEach { entry ->
+                if (SystemFileSystem.metadataOrNull(entry)?.isDirectory == true) deleteRecursively(entry.toString())
+                else SystemFileSystem.delete(entry)
+            }
+            SystemFileSystem.delete(Path(path))
         }
-        SystemFileSystem.delete(Path(path))
     }
 
     /** Every name directly inside the directory, `listFiles().map { it.name }`. */

@@ -29,15 +29,15 @@ object BucketMath {
         require(a.month == b.month) { "Can't add ${a.month} to ${b.month}" }
         val tracks = LinkedHashMap<String, TrackEntry>()
         (a.tracks + b.tracks).forEach { entry ->
-            tracks.merge(entry.id, entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
+            tracks.mergeCommon(entry.id, entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
         }
         val artists = LinkedHashMap<String, NameEntry>()
         (a.artists + b.artists).forEach { entry ->
-            artists.merge(artistKey(entry), entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
+            artists.mergeCommon(artistKey(entry), entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
         }
         val albums = LinkedHashMap<String, NameEntry>()
         (a.albums + b.albums).forEach { entry ->
-            albums.merge(albumKey(entry), entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
+            albums.mergeCommon(albumKey(entry), entry.deepCopy()) { x, y -> x.also { it.absorb(y) } }
         }
         return StoredBucket(
             version = maxOf(a.version, b.version),
@@ -172,4 +172,16 @@ object BucketMath {
         b.forEach { (key, value) -> out[key] = out[key]?.let { add(it, value) } ?: value }
         return out
     }
+}
+
+/**
+ * `java.util.Map.merge`, which Kotlin/Native's Map does not have: store
+ * [value] under [key], or fold it into whatever is already there.
+ *
+ * The return value is not exposed — nothing here uses it, and the common
+ * signature stays the one both targets agree on.
+ */
+fun <K, V> MutableMap<K, V>.mergeCommon(key: K, value: V, fold: (V, V) -> V) {
+    val existing = this[key]
+    this[key] = if (existing == null) value else fold(existing, value)
 }

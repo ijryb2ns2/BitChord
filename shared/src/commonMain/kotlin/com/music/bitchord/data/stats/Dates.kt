@@ -1,11 +1,12 @@
 package com.music.bitchord.data.stats
 
-import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atEndOfMonth
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * A calendar month — `java.time.YearMonth` for the buckets.
@@ -41,7 +42,7 @@ data class YearMonth(val year: Int, val monthValue: Int) : Comparable<YearMonth>
 
     fun withMonth(month: Int): YearMonth = YearMonth(year, month)
 
-    fun atEndOfMonth(): LocalDate = LocalDate(year, monthValue, 1).atEndOfMonth()
+    fun atEndOfMonth(): LocalDate = LocalDate(year, monthValue, daysInMonth(year, monthValue))
 
     companion object {
         fun now(): YearMonth = todayLocalDate().toYearMonth()
@@ -73,3 +74,10 @@ fun LocalDate.toYearMonth(): YearMonth = YearMonth(year, monthNumber)
 /** The Monday starting the week this date falls in — `with(DayOfWeek.MONDAY)`. */
 fun LocalDate.startOfWeek(): LocalDate =
     minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+
+/** Days in [month] of [year] — the ISO calendar, no locale in the way. */
+private fun daysInMonth(year: Int, month: Int): Int = when (month) {
+    1, 3, 5, 7, 8, 10, 12 -> 31
+    4, 6, 9, 11 -> 30
+    else -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+}

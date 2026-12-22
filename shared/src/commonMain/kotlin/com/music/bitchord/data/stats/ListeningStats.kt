@@ -5,7 +5,7 @@ import com.music.bitchord.data.PlatformLock
 import com.music.bitchord.data.PlatformStorage
 import com.music.bitchord.data.ioDispatcher
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.platformCurrentTimeMillis
+import com.music.bitchord.data.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +18,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atEndOfMonth
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
@@ -78,6 +77,13 @@ object ListeningStats {
     private var open: OpenBucket? = null
 
     private val lock = PlatformLock()
+
+    /**
+     * The app's artist-fact service, wired by the Application at startup.
+     * It runs on okhttp and Android's settings, so it stays in the app and is
+     * reached through this seam — null only before the Application has run.
+     */
+    var artistFacts: ArtistFactsApi? = null
 
     /** Set when [open] has changes not yet on disk. */
     private var dirty = false
@@ -140,7 +146,7 @@ object ListeningStats {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay) return
         if (song.videoId.isBlank()) return
-        val now = platformCurrentTimeMillis()
+        val now = currentTimeMillis()
         val moment = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault())
         val date = moment.date
         val dayKey = date.toString()
@@ -200,7 +206,7 @@ object ListeningStats {
                 // the credit has already been reduced to a person: asking about
                 // "Cheema Y & Gur Sidhu" gets a picture of nobody and a genre of
                 // nothing.
-                ArtistFacts.noticed(name)
+                artistFacts?.noticed(name)
                 val artist = bucket.artists.getOrPut(name.lowercase()) {
                     NameEntry(name = name, art = song.thumbnailUrl)
                 }
@@ -335,7 +341,7 @@ object ListeningStats {
     suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(ioDispatcher()) {
         flushAndAwait()
         val today = todayLocalDate()
-        val facts = ArtistFacts.revision.value
+        val facts = artistFacts?.revision ?: 0
         // Every input to the merge, so the cache cannot be stale: which months
         // are on disk and what is in them ([version]), what is known about the
         // artists in them, which period was asked for, and — because "this
@@ -644,15 +650,15 @@ object ListeningStats {
 
         fun add(bucket: StoredBucket) {
             bucket.tracks.forEach { entry ->
-                tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
+                tracks.mergeCommon(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.artists.forEach { entry ->
                 val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
+                artists.mergeCommon(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
-                albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
+                albums.mergeCommon(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             repeat(24) { hours[it] += bucket.hours.getOrElse(it) { 0L } }
             bucket.days.forEach { (day, ms) ->
@@ -665,13 +671,13 @@ object ListeningStats {
         /** Add all day-level sub-buckets for weekly queries. */
         fun addDaySubs(bucket: StoredBucket) {
             bucket.trackDays?.forEach { (dateStr, stats) ->
-                trackDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
+                trackDays.mergeCommon(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
             }
             bucket.artistDays?.forEach { (dateStr, stats) ->
-                artistDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
+                artistDays.mergeCommon(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
             }
             bucket.albumDays?.forEach { (dateStr, stats) ->
-                albumDays.merge(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
+                albumDays.mergeCommon(dateStr, stats) { a, b -> DayStats(a.ms + b.ms, a.plays + b.plays) }
             }
         }
 
@@ -679,15 +685,15 @@ object ListeningStats {
         fun add(bucket: StoredBucket, range: Pair<LocalDate, LocalDate>) {
             // Merge entity-level data (tracks/artists/albums) so weekRange() can read them.
             bucket.tracks.forEach { entry ->
-                tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
+                tracks.mergeCommon(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.artists.forEach { entry ->
                 val lead = entry.copy(name = primaryArtist(entry.name) ?: entry.name)
-                artists.merge(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
+                artists.mergeCommon(lead.name.lowercase(), lead) { a, b -> a.also { it.absorb(b) } }
             }
             bucket.albums.forEach { entry ->
                 val key = albumKey(entry.id, entry.name, entry.sub.orEmpty())
-                albums.merge(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
+                albums.mergeCommon(key, entry.copy()) { a, b -> a.also { it.absorb(b) } }
             }
             // Merge day-level sub-buckets for the flat days map and cross-month totals.
             addDaySubs(bucket)
@@ -764,8 +770,8 @@ object ListeningStats {
                         RankedEntry(
                             title = entry.name,
                             subtitle = entry.sub,
-                            artworkUrl = ArtistFacts.imageFor(entry.name) ?: entry.art,
-                            browseId = entry.id ?: ArtistFacts.browseIdFor(entry.name),
+                            artworkUrl = artistFacts?.imageFor(entry.name) ?: entry.art,
+                            browseId = entry.id ?: artistFacts?.browseIdFor(entry.name),
                             ms = ms,
                             plays = plays,
                         )
@@ -777,8 +783,8 @@ object ListeningStats {
                         RankedEntry(
                             title = it.name,
                             subtitle = it.sub,
-                            artworkUrl = ArtistFacts.imageFor(it.name) ?: it.art,
-                            browseId = it.id ?: ArtistFacts.browseIdFor(it.name),
+                            artworkUrl = artistFacts?.imageFor(it.name) ?: it.art,
+                            browseId = it.id ?: artistFacts?.browseIdFor(it.name),
                             ms = it.ms,
                             plays = it.plays,
                         )
@@ -811,7 +817,7 @@ object ListeningStats {
             val genrePlays = LinkedHashMap<String, Int>()
             val genreArt = LinkedHashMap<String, String?>()
             rankedArtists.forEach { artist ->
-                ArtistFacts.genresFor(artist.title).forEach { genre ->
+                artistFacts?.genresFor(artist.title)?.forEach { genre ->
                     genreMs[genre] = (genreMs[genre] ?: 0L) + artist.ms
                     genrePlays[genre] = (genrePlays[genre] ?: 0) + artist.plays
                     if (genreArt[genre] == null) genreArt[genre] = artist.artworkUrl
@@ -823,7 +829,7 @@ object ListeningStats {
             // installed a build that started collecting them.
             rankedArtists.take(ARTISTS_TO_RESOLVE)
                 .filter { it.artworkUrl == null || it.browseId == null }
-                .forEach { ArtistFacts.noticed(it.title) }
+                .forEach { artistFacts?.noticed(it.title) }
 
             val rankedGenres = genreMs.entries
                 .sortedByDescending { it.value }

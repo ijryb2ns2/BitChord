@@ -43,6 +43,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.stats.ArtistFacts
+import com.music.bitchord.data.stats.ArtistFactsApi
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.download.PlaylistSync
@@ -210,6 +211,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         ListeningStats.init(filesDir.absolutePath)
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
+        ListeningStats.artistFacts = object : ArtistFactsApi {
+            override val revision: Int get() = ArtistFacts.revision.value
+            override fun noticed(artist: String) = ArtistFacts.noticed(artist)
+            override fun imageFor(artist: String): String? = ArtistFacts.imageFor(artist)
+            override fun browseIdFor(artist: String): String? = ArtistFacts.browseIdFor(artist)
+            override fun genresFor(artist: String): List<String> = ArtistFacts.genresFor(artist)
+        }
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)
