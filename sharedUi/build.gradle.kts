@@ -5,16 +5,16 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
  *
  * Library versions follow the Compose Multiplatform release the plugin itself
  * ships (CMP 1.10.3 -> androidx 1.10.x), including its *tested* Material3
- * pairing: material3 1.10.0-alpha05 and material-icons-extended 1.10.3 (see
- * the v1.10.3 release notes table). material3 1.7.3 + ui/foundation 1.10.3
- * compiled and linked but aborted at launch on iOS — Kotlin/Native dispatches
- * interface calls through itables resolved against the linked generation, so a
- * material3 built on the 1.7 line cannot call into a 1.10 ui/foundation
- * (throwIrLinkageError inside MaterialTheme on the first frame). On Android
- * those org.jetbrains coordinates resolve to androidx artifacts, so the root
- * build.gradle.kts force() block pins them back to compose-bom:2024.12.01's
- * versions — depending on this module never moves the phone's Compose. The
- * desktop resolves its own newer versions over these at the top of its graph.
+ * pairing: material3 1.10.0-alpha05 (see the v1.10.3 release notes table).
+ * material3 1.7.3 + ui/foundation 1.10.3 compiled and linked but aborted at
+ * launch on iOS — Kotlin/Native's partial linkage turns symbols the newer
+ * generation removed into runtime throwIrLinkageError stubs, so MaterialTheme
+ * from the 1.7 line died calling into a 1.10 ui/foundation on the first
+ * frame. On Android the org.jetbrains coordinates resolve through to androidx
+ * artifacts, so the root build.gradle.kts force() block pins material3 back
+ * to compose-bom:2024.12.01's version — depending on this module never moves
+ * the phone's Compose. The desktop resolves its own newer versions over these
+ * at the top of its graph.
  *
  * The pin is the *Android* anchor only. On the JVM it is a floor, not a
  * ceiling — and there it matters which version compiles this module, because
@@ -91,7 +91,11 @@ kotlin {
             api("org.jetbrains.compose.animation:animation:$cmp")
             api("org.jetbrains.compose.ui:ui:$cmp")
             api("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
-            api("org.jetbrains.compose.material:material-icons-extended:1.10.3")
+            // Last published icons artifact: JetBrains stopped material-icons
+            // with the androidx M2 icons EOL, so no 1.10.x exists. The M2
+            // material klib it drags in is linked but never executed (only the
+            // ImageVector builders run, and those are pure ui-graphics).
+            api("org.jetbrains.compose.material:material-icons-extended:1.7.3")
             api("org.jetbrains.compose.components:components-resources:$cmp")
             api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
             api("io.coil-kt.coil3:coil-compose:3.1.0") // 3.1.0 moved coil3.transform.Transformation to commonMain (androidMain-only before)
