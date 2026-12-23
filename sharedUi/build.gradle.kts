@@ -3,10 +3,17 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 /*
  * The Compose UI both applications draw from — the player first.
  *
- * Library versions are pinned to the Compose Multiplatform release whose
- * Android artifacts are the androidx ones the phone app already runs (CMP
- * 1.10.x -> androidx 1.10.x, material3 1.7.3 -> androidx material3 1.3.1), so
- * depending on this module never moves the phone's Compose underneath it. The
+ * Library versions follow the Compose Multiplatform release the plugin itself
+ * ships (CMP 1.10.3 -> androidx 1.10.x), including its *tested* Material3
+ * pairing: material3 1.10.0-alpha05 and material-icons-extended 1.10.3 (see
+ * the v1.10.3 release notes table). material3 1.7.3 + ui/foundation 1.10.3
+ * compiled and linked but aborted at launch on iOS — Kotlin/Native dispatches
+ * interface calls through itables resolved against the linked generation, so a
+ * material3 built on the 1.7 line cannot call into a 1.10 ui/foundation
+ * (throwIrLinkageError inside MaterialTheme on the first frame). On Android
+ * those org.jetbrains coordinates resolve to androidx artifacts, so the root
+ * build.gradle.kts force() block pins them back to compose-bom:2024.12.01's
+ * versions — depending on this module never moves the phone's Compose. The
  * desktop resolves its own newer versions over these at the top of its graph.
  *
  * The pin is the *Android* anchor only. On the JVM it is a floor, not a
@@ -83,8 +90,8 @@ kotlin {
             api("org.jetbrains.compose.foundation:foundation:$cmp")
             api("org.jetbrains.compose.animation:animation:$cmp")
             api("org.jetbrains.compose.ui:ui:$cmp")
-            api("org.jetbrains.compose.material3:material3:1.7.3")
-            api("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+            api("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
+            api("org.jetbrains.compose.material:material-icons-extended:1.10.3")
             api("org.jetbrains.compose.components:components-resources:$cmp")
             api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
             api("io.coil-kt.coil3:coil-compose:3.1.0") // 3.1.0 moved coil3.transform.Transformation to commonMain (androidMain-only before)

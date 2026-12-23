@@ -75,3 +75,23 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
     id("org.jetbrains.compose") version "1.10.3" apply false
 }
+
+/*
+ * The phone's Compose stays exactly where compose-bom:2024.12.01 put it.
+ *
+ * sharedUi pins material3 / material-icons-extended to the CMP 1.10.3 tested
+ * pairing so the iOS binary links against one Compose generation (see the
+ * comment at the top of sharedUi/build.gradle.kts). On Android those
+ * org.jetbrains coordinates resolve through to the androidx artifacts of a
+ * NEWER line (material3 1.5.0-alpha08, icons 1.10.5), which would drag the
+ * working phone app off its BOM — including :tv, which shares the same BOM.
+ * Force the androidx coordinates back to the BOM's versions everywhere.
+ */
+allprojects {
+    configurations.all {
+        resolutionStrategy {
+            force("androidx.compose.material3:material3:1.3.1")
+            force("androidx.compose.material:material-icons-extended:1.7.1")
+        }
+    }
+}
