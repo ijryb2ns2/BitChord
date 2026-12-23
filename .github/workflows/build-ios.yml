@@ -80,6 +80,11 @@ jobs:
           UDID=${{ steps.sim.outputs.udid }}
           APP=build/ios-sim-dd/Build/Products/Debug-iphonesimulator/BitChord.app
           if [ ! -d "$APP" ]; then echo "::error::sim app not found at $APP"; exit 1; fi
+          KEYVAL=$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist" 2>/dev/null || echo MISSING)
+          echo "::notice::sim Info.plist CADisableMinimumFrameDurationOnPhone=$KEYVAL"
+          if [ "$KEYVAL" != "true" ]; then
+            echo "::error::CADisableMinimumFrameDurationOnPhone != true in sim build Info.plist - CMP PlistSanityCheck will abort"
+          fi
           xcrun simctl install "$UDID" "$APP"
           echo "::notice::launching com.music.bitchord"
           xcrun simctl launch "$UDID" com.music.bitchord || echo "::notice::launch returned nonzero"
@@ -90,11 +95,12 @@ jobs:
           LATEST=$(ls -t ~/Library/Logs/DiagnosticReports/BitChord-*.ips 2>/dev/null | head -1 || true)
           if [ -n "$LATEST" ]; then
             echo "::error::CRASH REPORT $(basename "$LATEST")"
-            head -c 6000 "$LATEST" | tr ',' '\n' | grep -E -i "termination|exception|reason|signal|asi |kern|crash|thread|bundle" | head -50 | sed 's|^|::error::|' || true
+            python3 .github/scripts/parse_crash.py "$LATEST"
             echo "::error::--- app log tail ---"
             tail -40 /tmp/applog.txt | sed 's|^|::error::|' || true
+            exit 1
           else
-            echo "::notice::no crash report — checking process"
+            echo "::notice::no crash report — app stayed alive 8s"
             xcrun simctl spawn "$UDID" launchctl print system 2>/dev/null | grep -i bitchord | head -5 | sed 's|^|::notice::|' || true
             echo "::notice::--- app log tail ---"
             tail -50 /tmp/applog.txt | sed 's|^|::notice::|' || true
