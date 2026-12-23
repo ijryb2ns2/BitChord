@@ -258,6 +258,14 @@ jobs:
           echo "::notice::binary: $(lipo -info "$APP/BitChord" 2>/dev/null || echo missing)"
           echo "::notice::linked dylibs: $(otool -L "$APP/BitChord" 2>/dev/null | tail -n +2 | awk '{print $1}' | tr '\n' ' ')"
           echo "::notice::icon keys: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist" 2>/dev/null | tr '\n' ' ' || echo none)"
+          # Launch-crash gate (2026-12-23): CMP strict PlistSanityCheck throws an
+          # unhandled exception -> abort() when this key is absent from Info.plist.
+          if /usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist" >/dev/null 2>&1; then
+            echo "::notice::PlistSanityCheck key OK: CADisableMinimumFrameDurationOnPhone=$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")"
+          else
+            echo "::error::CADisableMinimumFrameDurationOnPhone missing from Info.plist - CMP PlistSanityCheck will crash the app at launch"
+            exit 1
+          fi
 
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
