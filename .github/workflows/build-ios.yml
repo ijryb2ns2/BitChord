@@ -24,8 +24,13 @@ jobs:
 
       - name: Prefer Xcode 16 (project format needs it)
         run: |
-          X16=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | head -1 || true)
-          if [ -n "$X16" ]; then sudo xcode-select -s "$X16"; fi
+          # Pick the NEWEST installed Xcode. Hardcoding Xcode_16* selected 16.0
+          # (iOS 18.0 SDK 22A3362) while the image only ships runtimes >= 18.5,
+          # so actool aborted with "No simulator runtime version ... available to
+          # use with iphonesimulator SDK version 22A3362". Any SDK newer than
+          # the oldest installed runtime pairs correctly.
+          XN=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$XN" ]; then sudo xcode-select -s "$XN"; fi
           xcodebuild -version
 
       - name: Set up JDK 17
