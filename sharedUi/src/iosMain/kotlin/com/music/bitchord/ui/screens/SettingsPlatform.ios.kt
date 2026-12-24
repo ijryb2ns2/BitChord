@@ -80,7 +80,7 @@ actual fun openApplicationDetailsOrSettings() {
     UIApplication.sharedApplication.openURL(url)
 }
 
-actual fun openSystemAudioEffectPanel(audioSessionId: Int, contentType: Int): Boolean {
+actual fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean {
     // iOS has no system audio-effect panel to hand off to; the row's existing
     // "not available" copy is the honest answer.
     return false

@@ -7,6 +7,14 @@ import com.music.bitchord.sharedui.resources.no_listening_history
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.getPluralString
 
+/** The installed [SettingsHost], reached by the screen's service reads. */
+object SettingsPlatform {
+    val host: SettingsHost
+        get() = checkNotNull(SettingsHost.installed) {
+            "SettingsHost.install must run before the settings screen opens"
+        }
+}
+
 /**
  * The platform surface the settings screen needs beyond AppSettings: toasts,
  * system-settings deep links, the document pickers, locale, and version.
@@ -24,7 +32,7 @@ expect fun settingsToast(message: String)
 expect fun openApplicationDetailsOrSettings()
 
 /** The system audio-effect panel for [audioSessionId]; false when there is none. */
-expect fun openSystemAudioEffectPanel(audioSessionId: Int, contentType: Int): Boolean
+expect fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean
 
 /** `Build.VERSION.SDK_INT` on Android; the comparison floor on iOS. */
 expect val settingsSdkInt: Int

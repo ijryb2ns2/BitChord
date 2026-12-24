@@ -2,7 +2,6 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.painter.Painter
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 
@@ -47,7 +46,7 @@ interface SettingsHost {
     val bitPerfectStatus: StateFlow<com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus>
     val bitPerfectReady: StateFlow<Boolean>
     /** Exclusive-output volume, null when the driver exposes none. */
-    val dacVolume: StateFlow<Int?>
+    val dacVolume: StateFlow<DacVolumeView?>
 
     /** Automix model lifecycle plus its byte tallies. */
     val automixState: StateFlow<com.music.bitchord.playback.smart.AutomixModelState>
@@ -62,10 +61,16 @@ interface SettingsHost {
     /** Wear install offered, asked once per composition on Android. */
     fun watchInstallerAvailable(): Boolean
 
+    /** Move the DAC attenuator; the platform applies it to the device. */
+    fun setBitPerfectHardwareVolume(db: Double)
+
     /** Label for the chosen local-music folder. */
-    fun localMusicFolderLabel(uri: String): String
+    fun localMusicFolderLabel(uri: String): String?
 
     fun clearSongCache(onDone: () -> Unit)
+
+    /** Drop the image loader's memory and disk caches (the "clear" row). */
+    fun clearImageCache()
 
     /** Backup round trip; the summaries carry what the rows print. */
     fun backupSuggestedName(): String
@@ -78,7 +83,7 @@ interface SettingsHost {
     fun applyAppIcon(id: String)
 
     @Composable
-    fun appIconPreview(option: AppIconOption, modifier: Modifier): Painter?
+    fun AppIconPreview(option: AppIconOption, modifier: Modifier)
 
     companion object {
         @Volatile
@@ -93,3 +98,6 @@ interface SettingsHost {
 
 /** Success shape of a backup import: months counted and where they came from. */
 data class BackupImportSummary(val months: Int, val from: String)
+
+/** The DAC attenuator's window, flattened from the platform's snapshot. */
+data class DacVolumeView(val currentDb: Double, val minDb: Double, val maxDb: Double)

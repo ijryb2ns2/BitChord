@@ -42,6 +42,8 @@ import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.settings.AndroidAppSettingsHost
+import com.music.bitchord.data.settings.AndroidSettingsHost
+import com.music.bitchord.data.settings.SettingsHost
 import com.music.bitchord.data.settings.AuthStoreSecrets
 import com.music.bitchord.data.settings.PreferencesPlatform
 import com.music.bitchord.data.settings.openPreferences
@@ -169,6 +171,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         PreferencesPlatform.install(this)
+        SettingsHost.install(AndroidSettingsHost(this))
         val settingsPrefs = openPreferences("bitchord_settings")
         AppSettings.init(
             settingsPrefs,

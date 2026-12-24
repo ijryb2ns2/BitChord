@@ -258,12 +258,15 @@ fun EqualizerScreen(
         // Outside the dimmed block on purpose: the device's own panel works
         // whether or not ours is switched on, and greying out a route to
         // somebody else's equaliser would be claiming ground we do not hold.
+        val noEqualizerMessage = stringResource(R.string.no_equalizer)
         SettingsGroup(footer = stringResource(R.string.system_equalizer_footer)) {
             SettingsRow(
                 icon = SfIcons.GraphicEq,
                 title = stringResource(R.string.system_equalizer),
                 subtitle = stringResource(R.string.system_equalizer_subtitle),
-                onClick = { openEqualizer(context, sessionId) },
+                onClick = {
+                    if (!openEqualizer(sessionId)) settingsToast(noEqualizerMessage)
+                },
             )
         }
 

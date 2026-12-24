@@ -39,12 +39,12 @@ actual fun openApplicationDetailsOrSettings() {
         }
 }
 
-actual fun openSystemAudioEffectPanel(audioSessionId: Int, contentType: Int): Boolean {
+actual fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean {
     val context = appContext
     val intent = Intent(android.media.audiofx.AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
         putExtra(android.media.audiofx.AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
         putExtra(android.media.audiofx.AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-        putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, contentType)
+        putExtra(android.media.audiofx.AudioEffect.EXTRA_CONTENT_TYPE, android.media.audiofx.AudioEffect.CONTENT_TYPE_MUSIC)
     }
     return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 }
