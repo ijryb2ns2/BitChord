@@ -37,14 +37,14 @@ expect fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean
 /** `Build.VERSION.SDK_INT` on Android; the comparison floor on iOS. */
 expect val settingsSdkInt: Int
 
-/** The active app language in BCP-47, or null when following the system. */
-expect fun currentAppLanguageTag(): String?
+/** The active app language in BCP-47; falls back to the platform default. */
+expect fun currentAppLanguageTag(): String
 
 /** Apply [tag] as the app language; null returns to following the system. */
 expect fun setAppLanguageTag(tag: String?)
 
 /** `"%.1f GB"` formatted with the root locale, as the cache rows show it. */
-expect fun formatStorageGb(gb: Double): String
+expect fun formatStorageGb(gb: Float): String
 
 /** Locale-aware lowercase for the bandwidth caption. */
 expect fun lowercaseForLabel(text: String): String

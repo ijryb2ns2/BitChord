@@ -89,8 +89,14 @@ actual fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean {
 actual val settingsSdkInt: Int
     get() = 0
 
-actual fun currentAppLanguageTag(): String? =
-    NSUserDefaults.standardUserDefaults.stringArrayForKey("AppleLanguages")?.firstOrNull() as? String
+actual fun currentAppLanguageTag(): String {
+    val first = NSUserDefaults.standardUserDefaults.stringArrayForKey("AppleLanguages")
+        ?.firstOrNull() as? String
+    if (first != null) return first
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    return platform.Foundation.NSLocale.currentLocale
+        .objectForKey(platform.Foundation.NSLocaleLanguageCode) as? String ?: "en"
+}
 
 actual fun setAppLanguageTag(tag: String?) {
     val defaults = NSUserDefaults.standardUserDefaults
@@ -102,7 +108,7 @@ actual fun setAppLanguageTag(tag: String?) {
     defaults.synchronize()
 }
 
-actual fun formatStorageGb(gb: Double): String =
+actual fun formatStorageGb(gb: Float): String =
     NSString(format = "%.1f GB", gb).toString()
 
 actual fun lowercaseForLabel(text: String): String =

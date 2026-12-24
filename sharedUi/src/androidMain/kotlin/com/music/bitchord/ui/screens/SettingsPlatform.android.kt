@@ -52,8 +52,9 @@ actual fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean {
 actual val settingsSdkInt: Int
     get() = android.os.Build.VERSION.SDK_INT
 
-actual fun currentAppLanguageTag(): String? =
+actual fun currentAppLanguageTag(): String =
     AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+        ?: java.util.Locale.getDefault().toLanguageTag()
 
 actual fun setAppLanguageTag(tag: String?) {
     AppCompatDelegate.setApplicationLocales(
@@ -65,7 +66,7 @@ actual fun setAppLanguageTag(tag: String?) {
     )
 }
 
-actual fun formatStorageGb(gb: Double): String = "%.1f GB".format(Locale.ROOT, gb)
+actual fun formatStorageGb(gb: Float): String = "%.1f GB".format(Locale.ROOT, gb)
 
 actual fun lowercaseForLabel(text: String): String = text.lowercase(Locale.getDefault())
 
