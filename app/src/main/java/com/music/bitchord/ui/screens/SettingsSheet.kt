@@ -169,6 +169,7 @@ import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.playback.smart.AutomixModels
+import com.music.bitchord.playback.smart.AutomixModelState
 import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
@@ -2131,7 +2132,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = SfIcons.Language,
                     title = appLanguageTitle,
-                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    subtitle = composeStringResource(languageDisplayNameRes(selectedLanguage)),
                     onClick = onAppLanguage,
                 )
             }
@@ -2642,7 +2643,10 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectStatus): 
         "%.1f".format(status.sampleRateHz / 1000.0),
         status.outputBits,
     )
-    status.fallbackReason != null -> stringResource(R.string.bit_perfect_status_unavailable, status.fallbackReason)
+    status.fallbackReason != null -> stringResource(
+        R.string.bit_perfect_status_unavailable,
+        status.fallbackReason.orEmpty(),
+    )
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
 
