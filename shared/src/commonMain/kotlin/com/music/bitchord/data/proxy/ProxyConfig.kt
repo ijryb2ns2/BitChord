@@ -1,10 +1,6 @@
 package com.music.bitchord.data.proxy
 
 import kotlinx.serialization.Serializable
-import java.net.Inet6Address
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Proxy
 
 /**
  * Which wire protocol the proxy speaks.
@@ -86,18 +82,6 @@ data class ProxyConfig(
     val isUsable: Boolean
         get() = enabled && isConfigured
 
-    /**
-     * The endpoint as java.net understands it. Resolution is left to connect
-     * time, so a proxy hostname that only resolves through a VPN still works.
-     */
-    fun toJavaProxy(): Proxy {
-        val type = when (protocol) {
-            ProxyProtocol.HTTP, ProxyProtocol.HTTPS -> Proxy.Type.HTTP
-            ProxyProtocol.SOCKS5 -> Proxy.Type.SOCKS
-        }
-        return Proxy(type, InetSocketAddress.createUnresolved(host, port))
-    }
-
     override fun toString(): String =
         "ProxyConfig(enabled=$enabled, protocol=$protocol, host=$host, port=$port, " +
             "username=${if (username.isEmpty()) "" else "***"}, " +
@@ -163,15 +147,15 @@ fun normalizeProxyHost(raw: String): String {
  *
  * Hostnames are checked label by label rather than by resolving them: saving a
  * proxy should not block on DNS, and a name that does not resolve yet may
- * become valid once a VPN is up. IPv6 literals are parsed by the JDK so
- * `::1`, `[::1]` and the compressed forms are all accepted.
+ * become valid once a VPN is up. IPv6 literals are parsed here so `::1`,
+ * `[::1]` and the compressed forms are all accepted without a JVM.
  */
 fun isValidProxyHost(raw: String): Boolean {
     val host = normalizeProxyHost(raw).trimEnd('.')
     if (host.isEmpty() || host.length > 253) return false
 
     if (host.contains(':')) {
-        return runCatching { InetAddress.getByName(host) is Inet6Address }.getOrDefault(false)
+        return isIpv6Literal(host)
     }
 
     val labels = host.split('.')
@@ -195,6 +179,55 @@ fun isValidProxyHost(raw: String): Boolean {
         }
     }
     return true
+}
+
+/**
+ * Whether [raw] is an IPv6 literal, parsed rather than resolved.
+ *
+ * The JVM original handed this to `InetAddress.getByName`, which common code
+ * cannot reach; the shapes accepted are the ones a proxy field needs: `::1`,
+ * `2001:db8::1`, a full eight groups, and an optional IPv4 tail. A hostname
+ * with a port in it (`proxy:8080`) has a colon but fails here, which is what
+ * keeps it invalid.
+ */
+private fun isIpv6Literal(raw: String): Boolean {
+    val body = raw.trimEnd('.')
+    if (body.isEmpty() || body.contains('%')) return false
+    val groups: List<String> = if (body.contains("::")) {
+        val halves = body.split("::")
+        if (halves.size != 2) return false // '::' may appear at most once
+        val head = halves[0].split(':').filter { it.isNotEmpty() }
+        val tail = halves[1].split(':').filter { it.isNotEmpty() }
+        // '::' stands for at least one run of zero groups, so the named
+        // groups have to number fewer than eight.
+        if (head.size + tail.size > 7) return false
+        head + tail
+    } else {
+        val parts = body.split(':')
+        if (parts.size != 8 || parts.any { it.isEmpty() }) return false
+        parts
+    }
+    groups.forEachIndexed { index, group ->
+        if (group.contains('.')) {
+            // An embedded IPv4 tail is only legal in the final slot.
+            if (index != groups.lastIndex || !isIpv4Literal(group)) return false
+        } else if (group.isEmpty() || group.length > 4 ||
+            group.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }
+        ) {
+            return false
+        }
+    }
+    return true
+}
+
+private fun isIpv4Literal(raw: String): Boolean {
+    val parts = raw.split('.')
+    if (parts.size != 4) return false
+    return parts.all { part ->
+        part.isNotEmpty() && part.length <= 3 &&
+            part.all(Char::isDigit) &&
+            (part.toIntOrNull() ?: -1) in 0..255
+    }
 }
 
 private fun Char.isAsciiLetterOrDigit(): Boolean =
