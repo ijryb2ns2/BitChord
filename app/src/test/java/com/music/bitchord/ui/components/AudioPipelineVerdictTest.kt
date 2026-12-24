@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
+
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import org.junit.Assert.assertEquals
 import org.junit.Test

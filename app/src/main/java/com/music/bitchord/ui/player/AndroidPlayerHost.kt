@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
+
 import com.music.bitchord.wear.WearBridge
 import com.music.bitchord.connect.LanConnect
 import android.content.Context

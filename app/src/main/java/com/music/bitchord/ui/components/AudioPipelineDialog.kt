@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
+
 import android.media.AudioFormat
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable

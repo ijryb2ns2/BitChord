@@ -166,6 +166,7 @@ import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.playback.smart.AutomixModels
 import com.music.bitchord.R
@@ -2630,7 +2631,7 @@ private fun BitPerfectMode.description(): String = stringResource(
  * a mode can be on while the playing track still goes through the mixer.
  */
 @Composable
-private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.Status): String = when {
+private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectStatus): String = when {
     mode == BitPerfectMode.OFF || !mode.isSupported -> mode.description()
     status.active && status.dacLimited -> stringResource(
         R.string.bit_perfect_status_dac_limited,
