@@ -85,7 +85,7 @@ class AndroidSettingsHost(
 
     override val dacVolume: StateFlow<DacVolumeView?> =
         BitPerfectOutput.hardwareVolume
-            . { snapshot -> snapshot?.let { DacVolumeView(it.currentDb, it.minDb, it.maxDb) } }
+            .map { snapshot -> snapshot?.let { DacVolumeView(it.currentDb, it.minDb, it.maxDb) } }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     override fun setBitPerfectHardwareVolume(db: Double) {
