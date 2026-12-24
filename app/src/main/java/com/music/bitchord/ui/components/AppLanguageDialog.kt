@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,37 +58,6 @@ import java.util.Locale
  * script tag shows Traditional in Settings and Simplified on the player.
  * [LocaleTags.normalizeAppTag] maps both forms to the same script downstream.
  */
-data class AppLanguage(val tag: String, val nameRes: Int)
-
-val SUPPORTED_LANGUAGES = listOf(
-    AppLanguage("en", R.string.english),
-    AppLanguage("es", R.string.spanish),
-    AppLanguage("fr", R.string.french),
-    AppLanguage("de", R.string.german),
-    AppLanguage("pl", R.string.polish),
-    AppLanguage("pt", R.string.portuguese),
-    AppLanguage("id", R.string.indonesian),
-    AppLanguage("hi", R.string.hindi),
-    AppLanguage("ja", R.string.japanese),
-    AppLanguage("ru", R.string.russian),
-    AppLanguage("zh-CN", R.string.chinese_simplified),
-    AppLanguage("zh-TW", R.string.chinese_traditional),
-    AppLanguage("he", R.string.hebrew),
-    AppLanguage("it", R.string.italian),
-    AppLanguage("tr", R.string.turkish),
-    AppLanguage("th", R.string.thai),
-    AppLanguage("vi", R.string.vietnamese),
-    AppLanguage("ko", R.string.korean),
-    AppLanguage("sv", R.string.swedish),
-    AppLanguage("fa", R.string.persian),
-)
-
-fun languageDisplayNameRes(languageTag: String): Int {
-    val norm = com.music.bitchord.data.LocaleTags.normalizeAppTag(languageTag)
-    return SUPPORTED_LANGUAGES.firstOrNull {
-        com.music.bitchord.data.LocaleTags.normalizeAppTag(it.tag) == norm
-    }?.nameRes ?: R.string.english
-}
 
 /** How much of the screen the list may take before it scrolls inside the card. */
 private val LANGUAGE_LIST_MAX_HEIGHT = 340.dp
@@ -243,7 +213,7 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(language.nameRes),
+            text = composeStringResource(language.nameRes),
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),

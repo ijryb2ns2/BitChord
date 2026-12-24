@@ -74,7 +74,7 @@ class BitPerfectAudioSinkTest {
 
     internal class FakeOutputs : BitPerfectOutputs {
         val opened = mutableListOf<FakeTransport>()
-        val statuses = mutableListOf<BitPerfectOutput.Status>()
+        val statuses = mutableListOf<BitPerfectStatus>()
         var available = true
         var failOpen = false
         var failures = 0
@@ -102,7 +102,7 @@ class BitPerfectAudioSinkTest {
 
         override fun release(requester: Any) { releases++ }
         override fun markFailed(sampleRate: Int, channels: Int, sourceBits: Int, reason: String) { failures++ }
-        override fun publish(status: BitPerfectOutput.Status) { statuses += status }
+        override fun publish(status: BitPerfectStatus) { statuses += status }
         override fun publishIdle() = Unit
         var pendingNormal = false
         override fun normalOutputPending() = pendingNormal

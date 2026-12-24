@@ -1,5 +1,8 @@
 package com.music.bitchord
 
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.persian
+import com.music.bitchord.sharedui.resources.vietnamese
 import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import org.junit.Assert.assertEquals
@@ -15,16 +18,16 @@ class LocalizationTest {
     fun supportedLanguages_containsVietnamese() {
         val viLanguage = SUPPORTED_LANGUAGES.firstOrNull { it.tag == "vi" }
         assertNotNull("Vietnamese language must be in SUPPORTED_LANGUAGES", viLanguage)
-        assertEquals(R.string.vietnamese, viLanguage?.nameRes)
-        assertEquals(R.string.vietnamese, languageDisplayNameRes("vi"))
+        assertEquals(Res.string.vietnamese, viLanguage?.nameRes)
+        assertEquals(Res.string.vietnamese, languageDisplayNameRes("vi"))
     }
 
     @Test
     fun supportedLanguages_containsPersian() {
         val faLanguage = SUPPORTED_LANGUAGES.firstOrNull { it.tag == "fa" }
         assertNotNull("Persian language must be in SUPPORTED_LANGUAGES", faLanguage)
-        assertEquals(R.string.persian, faLanguage?.nameRes)
-        assertEquals(R.string.persian, languageDisplayNameRes("fa"))
+        assertEquals(Res.string.persian, faLanguage?.nameRes)
+        assertEquals(Res.string.persian, languageDisplayNameRes("fa"))
     }
 
     @Test

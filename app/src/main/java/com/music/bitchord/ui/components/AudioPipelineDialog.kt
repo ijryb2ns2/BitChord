@@ -122,7 +122,7 @@ internal fun directStatusText(
 
 internal fun bitExactVerdict(
     dsd: Boolean,
-    bitPerfect: BitPerfectOutput.Status,
+    bitPerfect: BitPerfectStatus,
     outputExact: Boolean,
     outputExactDetail: String?,
     loudnessActive: Boolean,

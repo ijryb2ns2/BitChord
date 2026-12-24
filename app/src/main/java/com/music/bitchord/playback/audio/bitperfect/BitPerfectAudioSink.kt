@@ -698,7 +698,7 @@ internal class BitPerfectAudioSink(
     private fun publishStatus() {
         val active = transport ?: return
         outputs.publish(
-            BitPerfectOutput.Status(
+            BitPerfectStatus(
                 active = true,
                 driver = active.driver.label,
                 deviceName = active.deviceName,

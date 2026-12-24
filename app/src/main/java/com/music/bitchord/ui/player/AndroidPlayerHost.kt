@@ -320,7 +320,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
  * bit-perfect. On the exclusive output the format is the one written to
  * the DAC, not the ordinary AudioTrack's, which is idle meanwhile.
  */
-private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutput.Status): OutputFormatUi {
+private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectStatus): OutputFormatUi {
     val encoding = if (bitPerfect.active) "${bitPerfect.outputBits}-bit PCM" else AudioOutputStatus.encodingLabel(this)
     val rate = (if (bitPerfect.active) bitPerfect.sampleRateHz else actualSampleRateHz)?.takeIf { it > 0 }
     val format = if (rate == null) {

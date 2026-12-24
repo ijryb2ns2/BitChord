@@ -10,7 +10,7 @@ class AudioPipelineVerdictTest {
     fun bluetoothIsNeverReportedAsBitExact() {
         val verdict = bitExactVerdict(
             dsd = false,
-            bitPerfect = BitPerfectOutput.Status(),
+            bitPerfect = BitPerfectStatus(),
             outputExact = true,
             outputExactDetail = "24-bit PCM to Float32",
             loudnessActive = false,
@@ -26,7 +26,7 @@ class AudioPipelineVerdictTest {
     fun verifiedExclusiveOutputDoesNotClaimSourceLosslessness() {
         val verdict = bitExactVerdict(
             dsd = false,
-            bitPerfect = BitPerfectOutput.Status(
+            bitPerfect = BitPerfectStatus(
                 active = true,
                 deviceName = "USB DAC",
                 exact = true,
@@ -56,7 +56,7 @@ class AudioPipelineVerdictTest {
     fun wiredIntegerExactOutputKeepsThePositiveVerdict() {
         val verdict = bitExactVerdict(
             dsd = false,
-            bitPerfect = BitPerfectOutput.Status(),
+            bitPerfect = BitPerfectStatus(),
             outputExact = true,
             outputExactDetail = "16-bit PCM",
             loudnessActive = false,

@@ -34,7 +34,7 @@ internal interface BitPerfectOutputs {
 
     fun markFailed(sampleRate: Int, channels: Int, sourceBits: Int, reason: String)
 
-    fun publish(status: BitPerfectOutput.Status)
+    fun publish(status: BitPerfectStatus)
 
     fun publishIdle()
 
@@ -61,29 +61,8 @@ internal object BitPerfectOutput {
     private const val NO_DEVICE = -1
     private const val DIRECT_HANDBACK_MS = 3000L
 
-    data class Status(
-        val active: Boolean = false,
-        val driver: String? = null,
-        val deviceName: String? = null,
-        val sampleRateHz: Int = 0,
-        val outputBits: Int = 0,
-        val sourceBits: Int = 0,
-        val sourceRateHz: Int = 0,
-        /** False once any sample of the current track had to be rounded. */
-        val exact: Boolean = true,
-        /** Whether the active driver's bit-perfect mode was independently verified. */
-        val verified: Boolean = false,
-        /**
-         * The DAC can't take this track as it is, so it is being converted to
-         * the best format the DAC has. Never [exact]: check this one first.
-         */
-        val dacLimited: Boolean = false,
-        /** Why the last attempt fell back to normal output, if it did. */
-        val fallbackReason: String? = null,
-    )
-
-    private val _status = MutableStateFlow(Status())
-    val status: StateFlow<Status> = _status.asStateFlow()
+    private val _status = MutableStateFlow(BitPerfectStatus())
+    val status: StateFlow<BitPerfectStatus> = _status.asStateFlow()
 
     private val _ready = MutableStateFlow(false)
 
@@ -162,7 +141,7 @@ internal object BitPerfectOutput {
             override fun markFailed(sampleRate: Int, channels: Int, sourceBits: Int, reason: String) =
                 markFailed(app, sampleRate, channels, sourceBits, reason)
 
-            override fun publish(status: Status) = this@BitPerfectOutput.publish(status)
+            override fun publish(status: BitPerfectStatus) = this@BitPerfectOutput.publish(status)
 
             override fun publishIdle() = this@BitPerfectOutput.publishIdle()
 
@@ -359,18 +338,18 @@ internal object BitPerfectOutput {
             key(mode, deviceId, sampleRate, channels, sourceBits),
         )
         Log.i(TAG, "Bit-perfect output unavailable ($reason) for $sampleRate Hz/$channels ch/$sourceBits-bit")
-        _status.value = Status(fallbackReason = reason)
+        _status.value = BitPerfectStatus(fallbackReason = reason)
         recomputeReady()
     }
 
-    fun publish(status: Status) {
+    fun publish(status: BitPerfectStatus) {
         _status.value = status
         recomputeReady()
     }
 
     /** Clears an active status, leaving a fallback reason in place for the settings row. */
     fun publishIdle() {
-        if (_status.value.active) _status.value = Status()
+        if (_status.value.active) _status.value = BitPerfectStatus()
         recomputeReady()
     }
 

@@ -96,6 +96,13 @@ kotlin {
             // material klib it drags in is linked but never executed (only the
             // ImageVector builders run, and those are pure ui-graphics).
             api("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+
+            // SF Symbols port (KMP: android/jvm/ios/js/wasm). isTransitive=false
+            // so its Compose version never meets ours — the ImageVector builders
+            // use nothing the app's own Compose lacks.
+            implementation("com.github.cosmictaserdev-creator.Jetpack_SF_Symbols:sfsymbols:1.1.1") {
+                isTransitive = false
+            }
             api("org.jetbrains.compose.components:components-resources:$cmp")
             api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
             api("io.coil-kt.coil3:coil-compose:3.1.0") // 3.1.0 moved coil3.transform.Transformation to commonMain (androidMain-only before)

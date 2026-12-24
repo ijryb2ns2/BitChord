@@ -923,7 +923,7 @@ fun SettingsScreen(
             row(automixModelTitle, "automix", "karaoke", "model", "download", "storage", "free space") {
                 val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
                 when (val model = automixModels) {
-                    is AutomixModels.State.Downloading -> SettingsRow(
+                    is AutomixModelState.Downloading -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
                         subtitle = stringResource(
@@ -934,7 +934,7 @@ fun SettingsScreen(
                     )
                     // The action sits under the description rather than on the
                     // right, where it squeezed the title and the text.
-                    AutomixModels.State.Failed -> SettingsRow(
+                    AutomixModelState.Failed -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
                         subtitleContent = {
@@ -946,7 +946,7 @@ fun SettingsScreen(
                         onClick = AutomixModels::download,
                         trailing = {},
                     )
-                    AutomixModels.State.Ready -> SettingsRow(
+                    AutomixModelState.Ready -> SettingsRow(
                         icon = SfIcons.Downloaded,
                         title = automixModelTitle,
                         subtitleContent = {
@@ -959,7 +959,7 @@ fun SettingsScreen(
                         onClick = { confirmDeleteAutomixModel = true },
                         trailing = {},
                     )
-                    AutomixModels.State.Missing -> SettingsRow(
+                    AutomixModelState.Missing -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
                         subtitleContent = {

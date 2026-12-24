@@ -91,16 +91,9 @@ object AutomixModels {
     /** What the models on disk take up. */
     val presentBytes: Long get() = EVERY.filter(::isPresent).sumOf { it.bytes }
 
-    sealed interface State {
-        data object Ready : State
-        /** Not on disk, and nothing fetching them: Automix is off, or has not asked yet. */
-        data object Missing : State
-        data class Downloading(val fraction: Float) : State
-        data object Failed : State
-    }
 
-    private val _state = MutableStateFlow<State>(State.Missing)
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val _state = MutableStateFlow<AutomixModelState>(AutomixModelState.Missing)
+    val state: StateFlow<AutomixModelState> = _state.asStateFlow()
 
     private const val TAG = "AutomixModels"
 
@@ -122,7 +115,7 @@ object AutomixModels {
             if (filesDir != null) return
             filesDir = context.applicationContext.filesDir
         }
-        if (wanted().all(::isPresent)) _state.value = State.Ready
+        if (wanted().all(::isPresent)) _state.value = AutomixModelState.Ready
         scope.launch {
             AppSettings.smartFadeEnabled.collect { on ->
                 // Switching Automix on is the user asking for it now, so a
@@ -174,7 +167,7 @@ object AutomixModels {
             if (job?.isActive == true) return false
             deleteFiles(EVERY)
             failedAt = 0L
-            _state.value = State.Missing
+            _state.value = AutomixModelState.Missing
         }
         Log.i(TAG, "Automix and Karaoke models deleted")
         return true
@@ -191,7 +184,7 @@ object AutomixModels {
 
     /** The state for what is on disk now, with nothing fetching. */
     private fun settle() {
-        _state.value = if (wanted().all(::isPresent)) State.Ready else State.Missing
+        _state.value = if (wanted().all(::isPresent)) AutomixModelState.Ready else AutomixModelState.Missing
     }
 
     private fun fileFor(model: Model): File? = filesDir?.let { File(it, model.fileName) }
@@ -221,11 +214,11 @@ object AutomixModels {
         val missing = models.filterNot(::isPresent)
         val total = missing.sumOf { it.bytes }.toFloat()
         var done = 0L
-        _state.value = State.Downloading(0f)
+        _state.value = AutomixModelState.Downloading(0f)
         try {
             for (model in missing) {
                 fetch(model) { read ->
-                    _state.value = State.Downloading(((done + read) / total).coerceIn(0f, 1f))
+                    _state.value = AutomixModelState.Downloading(((done + read) / total).coerceIn(0f, 1f))
                 }
                 done += model.bytes
             }
@@ -235,7 +228,7 @@ object AutomixModels {
         } catch (e: Exception) {
             Log.w(TAG, "Model download failed", e)
             synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
-            _state.value = State.Failed
+            _state.value = AutomixModelState.Failed
         }
     }
 

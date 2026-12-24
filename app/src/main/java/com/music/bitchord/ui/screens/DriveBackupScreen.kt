@@ -463,3 +463,14 @@ internal fun formatWhen(context: Context, millis: Long): String = DateUtils.form
     millis,
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
 )
+
+/**
+ * The backup rows' month count, kept on Context here because this screen
+ * still lives on the Android side: none at all, or the quantity string the
+ * listener has actually heard.
+ */
+internal fun Context.countOfMonths(months: Int): String = if (months == 0) {
+    getString(R.string.no_listening_history)
+} else {
+    resources.getQuantityString(R.plurals.listening_month_count, months, months)
+}
