@@ -672,4 +672,12 @@
 <string name="thai">थाई</string>
 <string name="turkish">तुर्की</string>
 <string name="vietnamese">वियतनामी</string>
+<string name="connect_connected_to">%1$s से कनेक्ट है</string>
+<string name="connect_off">बंद</string>
+<string name="connect_paired_count">%1$d पेयर किए गए</string>
+<string name="connect_subtitle">Wi-Fi, हॉटस्पॉट या USB से डेस्कटॉप के BitChord पर चलाएँ</string>
+<string name="wear_os_update_available">अपडेट उपलब्ध है</string>
+<string name="wear_os_value_none">कोई घड़ी नहीं</string>
+<string name="wear_os_value_not_installed">इंस्टॉल नहीं है</string>
+<string name="wear_os_value_up_to_date">अप-टू-डेट</string>
 </resources>

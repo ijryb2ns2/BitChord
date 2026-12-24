@@ -55,26 +55,6 @@ import com.music.bitchord.wear.WatchUpdateState
  * right, opening [WearOsScreen].
  */
 @Composable
-internal fun WearOsSettingsRow(onClick: () -> Unit) {
-    val context = LocalContext.current
-    val watches by WatchInstaller.watches.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { WatchInstaller.refresh(context) }
-    val list = watches.orEmpty()
-    SettingsRow(
-        icon = SfIcons.Watch,
-        title = stringResource(R.string.wear_os_section),
-        value = when {
-            watches == null -> null
-            list.isEmpty() -> stringResource(R.string.wear_os_value_none)
-            list.any { it.status == WatchAppStatus.UPDATE_AVAILABLE } -> stringResource(R.string.wear_os_update_available)
-            list.any { it.status == WatchAppStatus.NOT_INSTALLED } -> stringResource(R.string.wear_os_value_not_installed)
-            list.all { it.status == WatchAppStatus.UP_TO_DATE } -> stringResource(R.string.wear_os_value_up_to_date)
-            else -> null
-        },
-        onClick = onClick,
-    )
-}
-
 /**
  * Settings → BitChord for Wear OS, a page of its own: every watch paired with
  * this phone, whether it has this build of BitChord, and the one action that

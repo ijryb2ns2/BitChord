@@ -672,4 +672,12 @@
 <string name="thai">תאית</string>
 <string name="turkish">טורקית</string>
 <string name="vietnamese">וייטנאמית</string>
+<string name="connect_connected_to">מחובר ל-%1$s</string>
+<string name="connect_off">כבוי</string>
+<string name="connect_paired_count">%1$d משויכים</string>
+<string name="connect_subtitle">ניגון ב-BitChord למחשב דרך Wi-Fi, נקודה חמה או USB</string>
+<string name="wear_os_update_available">יש עדכון זמין</string>
+<string name="wear_os_value_none">אין שעון</string>
+<string name="wear_os_value_not_installed">לא מותקן</string>
+<string name="wear_os_value_up_to_date">מעודכן</string>
 </resources>

@@ -665,4 +665,12 @@
 <string name="thai">タイ語</string>
 <string name="turkish">トルコ語</string>
 <string name="vietnamese">ベトナム語</string>
+<string name="connect_connected_to">%1$sに接続中</string>
+<string name="connect_off">オフ</string>
+<string name="connect_paired_count">%1$d台ペア設定済み</string>
+<string name="connect_subtitle">Wi-Fi、テザリング、USB経由でデスクトップ版BitChordで再生</string>
+<string name="wear_os_update_available">アップデートあり</string>
+<string name="wear_os_value_none">ウォッチなし</string>
+<string name="wear_os_value_not_installed">未インストール</string>
+<string name="wear_os_value_up_to_date">最新</string>
 </resources>

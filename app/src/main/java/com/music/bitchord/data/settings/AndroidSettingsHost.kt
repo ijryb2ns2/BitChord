@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import com.music.bitchord.AppIcon
+import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.sources.DeviceCodecs
@@ -24,7 +25,14 @@ import com.music.bitchord.ui.screens.DacVolumeView
 import com.music.bitchord.ui.screens.OutputRouteView
 import com.music.bitchord.ui.screens.PartySettingsView
 import com.music.bitchord.ui.screens.SettingsHost
+import com.music.bitchord.playback.karaoke.KaraokeDevice
+import com.music.bitchord.ui.screens.ConnectLanView
+import com.music.bitchord.ui.screens.KaraokeAlert
+import com.music.bitchord.ui.screens.WearWatchState
+import com.music.bitchord.ui.screens.WearWatchView
+import com.music.bitchord.wear.WatchAppStatus
 import com.music.bitchord.wear.WatchInstaller
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -111,6 +119,41 @@ class AndroidSettingsHost(
         val loader = coil3.SingletonImageLoader.get(context)
         loader.memoryCache?.clear()
         loader.diskCache?.clear()
+    }
+
+    override val connectLan: StateFlow<ConnectLanView> =
+        combine(LanConnect.enabled, LanConnect.peers, LanConnect.paired) { enabled, peers, paired ->
+            ConnectLanView(
+                enabled = enabled,
+                peerNames = peers.map { it.name },
+                pairedCount = paired.size,
+            )
+        }.stateIn(scope, SharingStarted.Eagerly, ConnectLanView())
+
+    override val wearWatch: StateFlow<WearWatchView> =
+        WatchInstaller.watches
+            .map { list ->
+                WearWatchView(
+                    state = when {
+                        list == null -> WearWatchState.UNKNOWN
+                        list.isEmpty() -> WearWatchState.NONE
+                        list.any { it.status == WatchAppStatus.UPDATE_AVAILABLE } -> WearWatchState.UPDATE_AVAILABLE
+                        list.any { it.status == WatchAppStatus.NOT_INSTALLED } -> WearWatchState.NOT_INSTALLED
+                        list.all { it.status == WatchAppStatus.UP_TO_DATE } -> WearWatchState.UP_TO_TO_DATE
+                        else -> WearWatchState.UNKNOWN
+                    },
+                )
+            }
+            .stateIn(scope, SharingStarted.Eagerly, WearWatchView())
+
+    override fun refreshWatches() {
+        WatchInstaller.refresh(context)
+    }
+
+    override val karaokeUnsupported: StateFlow<Boolean> = KaraokeDevice.unsupported
+
+    override fun setKaraokeAlertAsking(asking: Boolean) {
+        KaraokeAlert.asking = asking
     }
 
     override fun backupSuggestedName(): String = Backup.suggestedName()

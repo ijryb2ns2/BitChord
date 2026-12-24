@@ -665,4 +665,12 @@
 <string name="thai">ไทย</string>
 <string name="turkish">ตุรกี</string>
 <string name="vietnamese">Vietnamese</string>
+<string name="connect_connected_to">เชื่อมต่อกับ %1$s แล้ว</string>
+<string name="connect_off">ปิด</string>
+<string name="connect_paired_count">จับคู่แล้ว %1$d เครื่อง</string>
+<string name="connect_subtitle">เล่นบน BitChord บนเดสก์ท็อปผ่าน Wi-Fi ฮอตสปอต หรือ USB</string>
+<string name="wear_os_update_available">มีอัปเดต</string>
+<string name="wear_os_value_none">ไม่มีนาฬิกา</string>
+<string name="wear_os_value_not_installed">ยังไม่ได้ติดตั้ง</string>
+<string name="wear_os_value_up_to_date">เป็นเวอร์ชันล่าสุด</string>
 </resources>

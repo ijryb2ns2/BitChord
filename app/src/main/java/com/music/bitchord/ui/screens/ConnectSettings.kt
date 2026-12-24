@@ -33,23 +33,6 @@ import com.music.bitchord.ui.icons.SfIcons
  * phone plays with, and how many of them are here right now.
  */
 @Composable
-internal fun ConnectSettingsRow(onClick: () -> Unit) {
-    val enabled by LanConnect.enabled.collectAsStateWithLifecycle()
-    val peers by LanConnect.peers.collectAsStateWithLifecycle()
-    val paired by LanConnect.paired.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = Icons.Rounded.Laptop,
-        title = stringResource(R.string.connect_to_pc),
-        subtitle = when {
-            !enabled -> stringResource(R.string.connect_off)
-            peers.isNotEmpty() -> stringResource(R.string.connect_connected_to, peers.joinToString { it.name })
-            paired.isNotEmpty() -> stringResource(R.string.connect_paired_count, paired.size)
-            else -> stringResource(R.string.connect_subtitle)
-        },
-        onClick = onClick,
-    )
-}
-
 /**
  * Settings → Connect to PC: whether the BitChord desktop app on this network
  * can find this phone, what it calls the phone, and the PCs paired with it.

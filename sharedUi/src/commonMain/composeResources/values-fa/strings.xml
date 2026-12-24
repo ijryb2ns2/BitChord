@@ -765,4 +765,12 @@
 <string name="thai">تایلندی</string>
 <string name="turkish">ترکی</string>
 <string name="vietnamese">ویتنامی</string>
+<string name="connect_connected_to">متصل به %1$s</string>
+<string name="connect_off">خاموش</string>
+<string name="connect_paired_count">%1$d جفت‌شده</string>
+<string name="connect_subtitle">پخش در BitChord دسکتاپ از طریق Wi-Fi، هات‌اسپات یا USB</string>
+<string name="wear_os_update_available">به‌روزرسانی موجود است</string>
+<string name="wear_os_value_none">بدون ساعت</string>
+<string name="wear_os_value_not_installed">نصب نشده</string>
+<string name="wear_os_value_up_to_date">به‌روز</string>
 </resources>

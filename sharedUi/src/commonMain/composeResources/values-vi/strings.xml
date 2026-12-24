@@ -665,4 +665,12 @@
 <string name="thai">Thai</string>
 <string name="turkish">Tiếng Thổ Nhĩ Kỳ</string>
 <string name="vietnamese">Tiếng Việt</string>
+<string name="connect_connected_to">Đã kết nối với %1$s</string>
+<string name="connect_off">Tắt</string>
+<string name="connect_paired_count">Đã ghép đôi %1$d</string>
+<string name="connect_subtitle">Phát trên BitChord cho máy tính qua Wi-Fi, điểm phát sóng hoặc USB</string>
+<string name="wear_os_update_available">Có bản cập nhật</string>
+<string name="wear_os_value_none">Không có đồng hồ</string>
+<string name="wear_os_value_not_installed">Chưa cài đặt</string>
+<string name="wear_os_value_up_to_date">Mới nhất</string>
 </resources>

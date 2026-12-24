@@ -666,4 +666,12 @@
 <string name="thai">泰語</string>
 <string name="turkish">土耳其語</string>
 <string name="vietnamese">越南語</string>
+<string name="wear_os_update_available">有可用更新</string>
+<string name="wear_os_value_none">沒有手錶</string>
+<string name="wear_os_value_not_installed">未安裝</string>
+<string name="wear_os_value_up_to_date">已是最新</string>
+<string name="connect_connected_to">已連線到%1$s</string>
+<string name="connect_off">關閉</string>
+<string name="connect_paired_count">已配對 %1$d 台</string>
+<string name="connect_subtitle">透過 Wi-Fi、熱點或 USB 在桌面版 BitChord 上播放</string>
 </resources>

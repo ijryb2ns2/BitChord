@@ -766,4 +766,12 @@
 <string name="thai">태국어</string>
 <string name="turkish">터키어</string>
 <string name="vietnamese">베트남어</string>
+<string name="connect_connected_to">%1$s에 연결됨</string>
+<string name="connect_off">꺼짐</string>
+<string name="connect_paired_count">%1$d대 페어링됨</string>
+<string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 데스크톱용 BitChord에서 재생</string>
+<string name="wear_os_update_available">업데이트 가능</string>
+<string name="wear_os_value_none">워치 없음</string>
+<string name="wear_os_value_not_installed">설치되지 않음</string>
+<string name="wear_os_value_up_to_date">최신 버전</string>
 </resources>

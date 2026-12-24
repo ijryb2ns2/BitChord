@@ -72,6 +72,17 @@ interface SettingsHost {
     /** Drop the image loader's memory and disk caches (the "clear" row). */
     fun clearImageCache()
 
+    /** LAN connect-to-PC state for its settings row. */
+    val connectLan: StateFlow<ConnectLanView>
+
+    /** Wear install state for its settings row; refresh via [refreshWatches]. */
+    val wearWatch: StateFlow<WearWatchView>
+    fun refreshWatches()
+
+    /** Karaoke device capability and the alert flag the row raises. */
+    val karaokeUnsupported: StateFlow<Boolean>
+    fun setKaraokeAlertAsking(asking: Boolean)
+
     /** Backup round trip; the summaries carry what the rows print. */
     fun backupSuggestedName(): String
     suspend fun exportBackup(uriString: String): Result<Int>
@@ -101,3 +112,15 @@ data class BackupImportSummary(val months: Int, val from: String)
 
 /** The DAC attenuator's window, flattened from the platform's snapshot. */
 data class DacVolumeView(val currentDb: Double, val minDb: Double, val maxDb: Double)
+
+/** What the Connect-to-PC row prints: reachability, peers, pairings. */
+data class ConnectLanView(
+    val enabled: Boolean = false,
+    val peerNames: List<String> = emptyList(),
+    val pairedCount: Int = 0,
+)
+
+/** Where the wear row stands, with UNKNOWN also covering "still checking". */
+enum class WearWatchState { UNKNOWN, NONE, UPDATE_AVAILABLE, NOT_INSTALLED, UP_TO_TO_DATE }
+
+data class WearWatchView(val state: WearWatchState = WearWatchState.UNKNOWN)

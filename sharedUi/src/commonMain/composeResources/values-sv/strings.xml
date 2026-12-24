@@ -787,4 +787,12 @@
 <string name="thai">Thailändska</string>
 <string name="turkish">Turkiska</string>
 <string name="vietnamese">Vietnamesiska</string>
+<string name="connect_connected_to">Ansluten till %1$s</string>
+<string name="connect_off">Av</string>
+<string name="connect_paired_count">%1$d parkopplade</string>
+<string name="connect_subtitle">Spela på BitChord för dator via Wi-Fi, surfzon eller USB</string>
+<string name="wear_os_update_available">Uppdatering tillgänglig</string>
+<string name="wear_os_value_none">Ingen klocka</string>
+<string name="wear_os_value_not_installed">Inte installerad</string>
+<string name="wear_os_value_up_to_date">Uppdaterad</string>
 </resources>

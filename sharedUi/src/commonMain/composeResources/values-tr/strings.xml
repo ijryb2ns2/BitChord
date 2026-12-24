@@ -672,4 +672,12 @@
 <string name="thai">Tayca</string>
 <string name="turkish">Türkçe</string>
 <string name="vietnamese">Vietnamca</string>
+<string name="connect_connected_to">%1$s cihazına bağlı</string>
+<string name="connect_off">Kapalı</string>
+<string name="connect_paired_count">%1$d eşleştirildi</string>
+<string name="connect_subtitle">Wi-Fi, erişim noktası veya USB üzerinden masaüstü BitChord’da çalın</string>
+<string name="wear_os_update_available">Güncelleme var</string>
+<string name="wear_os_value_none">Saat yok</string>
+<string name="wear_os_value_not_installed">Yüklü değil</string>
+<string name="wear_os_value_up_to_date">Güncel</string>
 </resources>

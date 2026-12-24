@@ -790,4 +790,12 @@
 <string name="thai">Thai</string>
 <string name="turkish">Turkish</string>
 <string name="vietnamese">Vietnamese</string>
+<string name="connect_connected_to">Connected to %1$s</string>
+<string name="connect_off">Off</string>
+<string name="connect_paired_count">%1$d paired</string>
+<string name="connect_subtitle">Play on BitChord for desktop over Wi-Fi, hotspot or USB</string>
+<string name="wear_os_update_available">Update available</string>
+<string name="wear_os_value_none">No watch</string>
+<string name="wear_os_value_not_installed">Not installed</string>
+<string name="wear_os_value_up_to_date">Up to date</string>
 </resources>

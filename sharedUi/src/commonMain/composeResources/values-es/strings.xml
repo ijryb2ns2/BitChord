@@ -672,4 +672,12 @@
 <string name="thai">Tailandés</string>
 <string name="turkish">Turco</string>
 <string name="vietnamese">Vietnamita</string>
+<string name="connect_connected_to">Conectado a %1$s</string>
+<string name="connect_off">Desactivado</string>
+<string name="connect_paired_count">%1$d vinculados</string>
+<string name="connect_subtitle">Reproduce en BitChord para escritorio por Wi-Fi, punto de acceso o USB</string>
+<string name="wear_os_update_available">Actualización disponible</string>
+<string name="wear_os_value_none">Sin reloj</string>
+<string name="wear_os_value_not_installed">No instalado</string>
+<string name="wear_os_value_up_to_date">Actualizado</string>
 </resources>

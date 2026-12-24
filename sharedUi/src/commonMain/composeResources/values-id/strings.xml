@@ -665,4 +665,12 @@
 <string name="thai">Thai</string>
 <string name="turkish">Turki</string>
 <string name="vietnamese">Vietnam</string>
+<string name="connect_connected_to">Terhubung ke %1$s</string>
+<string name="connect_off">Nonaktif</string>
+<string name="connect_paired_count">%1$d tersambung</string>
+<string name="connect_subtitle">Putar di BitChord desktop lewat Wi-Fi, hotspot, atau USB</string>
+<string name="wear_os_update_available">Pembaruan tersedia</string>
+<string name="wear_os_value_none">Tidak ada jam tangan</string>
+<string name="wear_os_value_not_installed">Belum terpasang</string>
+<string name="wear_os_value_up_to_date">Terbaru</string>
 </resources>

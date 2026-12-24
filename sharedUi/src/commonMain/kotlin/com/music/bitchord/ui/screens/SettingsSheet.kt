@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Laptop
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -851,10 +852,11 @@ fun SettingsScreen(
             val karaokeTitle = composeStringResource(Res.string.karaoke_setting)
             row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
                 val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
-                val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported
+                val karaokeUnsupported by SettingsPlatform.host.karaokeUnsupported
                     .collectAsStateWithLifecycle()
                 val setKaraoke = { on: Boolean ->
-                    if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
+                    if (on) SettingsPlatform.host.setKaraokeAlertAsking(true)
+                    else AppSettings.setKaraokeFeature(false)
                 }
                 SettingsRow(
                     icon = SfIcons.MusicMicrophone,
@@ -2342,6 +2344,43 @@ private fun AutomixPerformanceMode.localizedLabel(): String = composeStringResou
         AutomixPerformanceMode.PERFORMANCE -> Res.string.automix_mode_performance
     },
 )
+
+/** The Connect-to-PC row: live LAN state behind the shared settings row. */
+fun ConnectSettingsRow(onClick: () -> Unit) {
+    val lan by SettingsPlatform.host.connectLan.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = Icons.Rounded.Laptop,
+        title = composeStringResource(Res.string.connect_to_pc),
+        subtitle = when {
+            !lan.enabled -> composeStringResource(Res.string.connect_off)
+            lan.peerNames.isNotEmpty() -> composeStringResource(
+                Res.string.connect_connected_to,
+                lan.peerNames.joinToString(),
+            )
+            lan.pairedCount > 0 -> composeStringResource(Res.string.connect_paired_count, lan.pairedCount)
+            else -> composeStringResource(Res.string.connect_subtitle)
+        },
+        onClick = onClick,
+    )
+}
+
+/** The Wear OS row: install state behind the shared settings row. */
+fun WearOsSettingsRow(onClick: () -> Unit) {
+    LaunchedEffect(Unit) { SettingsPlatform.host.refreshWatches() }
+    val watch by SettingsPlatform.host.wearWatch.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Watch,
+        title = composeStringResource(Res.string.wear_os_section),
+        value = when (watch.state) {
+            WearWatchState.UNKNOWN -> null
+            WearWatchState.NONE -> composeStringResource(Res.string.wear_os_value_none)
+            WearWatchState.UPDATE_AVAILABLE -> composeStringResource(Res.string.wear_os_update_available)
+            WearWatchState.NOT_INSTALLED -> composeStringResource(Res.string.wear_os_value_not_installed)
+            WearWatchState.UP_TO_TO_DATE -> composeStringResource(Res.string.wear_os_value_up_to_date)
+        },
+        onClick = onClick,
+    )
+}
 
 /**
  * Hands the device's own effect panel this app's audio session; false when

@@ -682,4 +682,12 @@
 <string name="thai">Тайский</string>
 <string name="turkish">Турецкий</string>
 <string name="vietnamese">Вьетнамский</string>
+<string name="connect_connected_to">Подключено к %1$s</string>
+<string name="connect_off">Выкл.</string>
+<string name="connect_paired_count">Сопряжено: %1$d</string>
+<string name="connect_subtitle">Воспроизведение в BitChord на компьютере по Wi-Fi, через точку доступа или USB</string>
+<string name="wear_os_update_available">Доступно обновление</string>
+<string name="wear_os_value_none">Нет часов</string>
+<string name="wear_os_value_not_installed">Не установлено</string>
+<string name="wear_os_value_up_to_date">Актуальная версия</string>
 </resources>

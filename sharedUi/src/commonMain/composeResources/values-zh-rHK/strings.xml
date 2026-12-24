@@ -661,4 +661,8 @@
 <string name="thai">泰語</string>
 <string name="turkish">土耳其語</string>
 <string name="vietnamese">越南語</string>
+<string name="wear_os_update_available">有可用更新</string>
+<string name="wear_os_value_none">沒有手錶</string>
+<string name="wear_os_value_not_installed">未安裝</string>
+<string name="wear_os_value_up_to_date">已是最新</string>
 </resources>
