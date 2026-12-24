@@ -16,7 +16,7 @@ import android.content.SharedPreferences
  */
 object PreferencesPlatform {
     @Volatile
-    private var appContext: Context? = null
+    internal var appContext: Context? = null
 
     fun install(context: Context) {
         if (appContext == null) {
