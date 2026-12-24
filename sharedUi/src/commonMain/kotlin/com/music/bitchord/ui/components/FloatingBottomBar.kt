@@ -145,11 +145,6 @@ fun tabLabelStyle(): TextStyle =
  * enough that the tap and the arrival feel like one event.
  */
 val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
-/** The hairline that catches light along the pill's edge — the value LiquidGlass keeps for the bars that draw real glass. */
-private val GLASS_EDGE_WIDTH = 0.5.dp
-
-private val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
-
 /**
  * How far the indicator elongates along its travel, at full stride.
  *
