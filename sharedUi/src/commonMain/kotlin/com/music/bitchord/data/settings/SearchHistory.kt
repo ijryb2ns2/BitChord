@@ -1,7 +1,5 @@
 package com.music.bitchord.data.settings
 
-import android.content.Context
-import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +25,7 @@ object SearchHistory {
     /** Deep enough to be useful, shallow enough that the list stays scannable. */
     private const val MAX_ENTRIES = 20
 
-    private lateinit var prefs: SharedPreferences
+    private lateinit var prefs: Preferences
     private val json = Json
     private val serializer = ListSerializer(SearchHistoryEntity.serializer())
     private val addonSerializer = ListSerializer(String.serializer())
@@ -61,8 +59,8 @@ object SearchHistory {
         prefs.edit().putString(KEY_ADDON_HISTORY, json.encodeToString(addonSerializer, value)).apply()
     }
 
-    fun init(context: Context) {
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+    fun init(prefs: Preferences) {
+        this.prefs = prefs
         reload()
     }
 

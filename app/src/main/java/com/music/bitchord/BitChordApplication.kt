@@ -41,6 +41,10 @@ import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.data.settings.AndroidAppSettingsHost
+import com.music.bitchord.data.settings.AuthStoreSecrets
+import com.music.bitchord.data.settings.PreferencesPlatform
+import com.music.bitchord.data.settings.openPreferences
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.stats.ArtistFacts
 import com.music.bitchord.data.stats.ArtistFactsApi
@@ -164,7 +168,17 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
-        AppSettings.init(this, authStore)
+        PreferencesPlatform.install(this)
+        val settingsPrefs = openPreferences("bitchord_settings")
+        AppSettings.init(
+            settingsPrefs,
+            AndroidAppSettingsHost(
+                context = this,
+                secrets = AuthStoreSecrets(authStore),
+                lastfmApiKeyFallback = BuildConfig.LASTFM_API_KEY,
+                lastfmSecretFallback = BuildConfig.LASTFM_SECRET,
+            ),
+        )
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
@@ -183,7 +197,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
-        SearchHistory.init(this)
+        SearchHistory.init(settingsPrefs)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         com.music.bitchord.playback.PartyPersonalQueueStash.init(this)

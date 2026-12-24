@@ -1,27 +1,12 @@
 package com.music.bitchord.data.settings
 
 import com.music.bitchord.data.model.HomeLayout
-import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
 import com.music.bitchord.ui.haptics.HapticsSettings
-import android.content.Context
-import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import androidx.media3.common.Player
-import com.music.bitchord.BuildConfig
-import com.music.bitchord.auth.AuthStore
-import com.music.bitchord.data.Http
-import com.music.bitchord.data.scrobbling.ScrobbleRetry
-import com.music.bitchord.data.canvas.SpotifyToken
-import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
-import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.sources.SourceKind
-import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
@@ -186,7 +171,7 @@ enum class SongSort {
 }
 
 /**
- * App settings, backed by SharedPreferences and exposed as flows.
+ * App settings, backed by the platform [Preferences] file and exposed as flows.
  *
  * PlaybackService runs in the same process as the UI, so it observes these
  * same flows and applies changes to the live ExoPlayer instance immediately —
@@ -194,13 +179,14 @@ enum class SongSort {
  */
 object AppSettings {
 
-    private lateinit var prefs: SharedPreferences
+    private lateinit var prefs: Preferences
 
     /** Home's layout is a list of rows, so it is stored as JSON rather than prefs of its own. */
     private val homeLayoutJson = Json { ignoreUnknownKeys = true }
 
     /** Encrypted store for Discord, WebDAV, SMB, proxy and other credentials. */
-    private lateinit var authStore: AuthStore
+    private lateinit var secrets: SecretStore
+    private lateinit var host: AppSettingsHost
 
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
@@ -213,7 +199,7 @@ object AppSettings {
 
     /**
      * The app-wide proxy. Host and port are ordinary preferences; the password
-     * is in [authStore] with the other credentials. [proxyConfig] is the
+     * is in [secrets] with the other credentials. [proxyConfig] is the
      * snapshot handed to [ProxyRouter] after every change.
      */
     val proxyEnabled = MutableStateFlow(false)
@@ -501,7 +487,7 @@ object AppSettings {
     val shuffleEnabled = MutableStateFlow(false)
 
     /** Repeat mode for the player — Off, All, or One. */
-    val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode = MutableStateFlow(REPEAT_OFF)
 
     /** Put the playing track's codec, bitrate and sample rate on the player. */
     val showNerdStats = MutableStateFlow(false)
@@ -1090,21 +1076,21 @@ object AppSettings {
         get() = !wifiOnlyDownloads.value || meteredConnection.value != true
 
     /**
-     * [authStore] is the application's own, passed in rather than opened again:
-     * each open of the encrypted store is a keystore round trip, and a second
-     * one here was a measurable slice of cold start.
+     * [prefs] and [host] arrive from the platform: the file through
+     * [openPreferences], every side effect through the host — so this object
+     * never sees a Context. The host also carries [secrets], the
+     * application's own store passed in rather than opened again: each open
+     * of the encrypted store is a keystore round trip, and a second one here
+     * was a measurable slice of cold start.
      */
-    fun init(context: Context, authStore: AuthStore) {
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
-        this.authStore = authStore
+    fun init(prefs: Preferences, host: AppSettingsHost) {
+        this.prefs = prefs
+        this.host = host
+        this.secrets = host.secrets
         moveSecretsOutOfSettings()
-        com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
-        com.music.bitchord.data.OfflinePlaylists.init(
-            context,
-            likedTitle = context.getString(com.music.bitchord.R.string.auto_liked),
-        )
+        host.onAppSettingsInit()
         readAll()
-        watchConnection(context)
+        host.watchMeteredConnection { meteredConnection.value = it }
     }
 
     /**
@@ -1149,15 +1135,15 @@ object AppSettings {
             .putInt(KEY_PROXY_PORT, normalized.port)
             .putString(KEY_PROXY_USERNAME, normalized.username)
             .apply()
-        ProxyRouter.setGlobal(normalized)
-        if (previous != normalized) Http.evictConnections()
+        host.setProxyGlobal(normalized)
+        if (previous != normalized) host.evictHttpConnections()
     }
 
     /** Clears the app-wide proxy. Per-source overrides are left alone. */
     fun clearProxy() = setProxyConfig(ProxyConfig())
 
     /**
-     * Credentials ([SECRETS]) live in [authStore]'s encrypted file, not this
+     * Credentials ([SECRETS]) live in [secrets]'s encrypted file, not this
      * one: this file is in Android's Auto Backup, so a scrobbler session key or
      * the Spotify cookie kept here was copied to the cloud in plain text and
      * came back on any phone restored from it.
@@ -1171,16 +1157,16 @@ object AppSettings {
         if (stale.isEmpty()) return
         stale.forEach { key ->
             val value = prefs.getString(key, null)
-            if (!value.isNullOrEmpty() && !authStore.hasSettingSecret(key)) {
-                authStore.setSettingSecret(key, value)
+            if (!value.isNullOrEmpty() && !secrets.hasSettingSecret(key)) {
+                secrets.setSettingSecret(key, value)
             }
         }
         prefs.edit().apply { stale.forEach { remove(it) } }.apply()
     }
 
-    private fun secret(key: String): String = authStore.settingSecret(key).orEmpty()
+    private fun secret(key: String): String = secrets.settingSecret(key).orEmpty()
 
-    private fun putSecret(key: String, value: String) = authStore.setSettingSecret(key, value)
+    private fun putSecret(key: String, value: String) = secrets.setSettingSecret(key, value)
 
     private fun readAll() {
         proxyEnabled.value = prefs.getBoolean(KEY_PROXY_ENABLED, false)
@@ -1191,7 +1177,7 @@ object AppSettings {
         proxyPort.value = prefs.getInt(KEY_PROXY_PORT, 0)
         proxyUsername.value = prefs.getString(KEY_PROXY_USERNAME, "").orEmpty()
         proxyPassword.value = secret(KEY_PROXY_PASSWORD)
-        ProxyRouter.setGlobal(proxyConfig)
+        host.setProxyGlobal(proxyConfig)
 
         migrateSingleQuality()
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
@@ -1265,7 +1251,7 @@ object AppSettings {
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
-        repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
+        repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, REPEAT_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
@@ -1348,8 +1334,8 @@ object AppSettings {
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
         lastfmSessionKey.value = secret(KEY_LASTFM_SESSION_KEY)
-        lastfmApiKey.value = secret(KEY_LASTFM_API_KEY).ifBlank { BuildConfig.LASTFM_API_KEY }
-        lastfmSecret.value = secret(KEY_LASTFM_SECRET).ifBlank { BuildConfig.LASTFM_SECRET }
+        lastfmApiKey.value = secret(KEY_LASTFM_API_KEY).ifBlank { host.lastfmApiKeyFallback }
+        lastfmSecret.value = secret(KEY_LASTFM_SECRET).ifBlank { host.lastfmSecretFallback }
         lastfmEndpoint.value = prefs.getString(KEY_LASTFM_ENDPOINT, "").orEmpty()
         lastfmScrobbleEnabled.value = prefs.getBoolean(KEY_LASTFM_SCROBBLE_ENABLED, false)
         lastfmNowPlaying.value = prefs.getBoolean(KEY_LASTFM_NOW_PLAYING, false) && lastfmScrobbleEnabled.value
@@ -1382,26 +1368,26 @@ object AppSettings {
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
         webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
-        webdavPassword.value = authStore.webdavPassword.orEmpty()
+        webdavPassword.value = secrets.webdavPassword.orEmpty()
         smbHost.value = prefs.getString(KEY_SMB_HOST, "").orEmpty()
         smbShare.value = prefs.getString(KEY_SMB_SHARE, "").orEmpty()
         smbBasePath.value = prefs.getString(KEY_SMB_BASE_PATH, "").orEmpty()
         smbUsername.value = prefs.getString(KEY_SMB_USERNAME, "").orEmpty()
-        smbPassword.value = authStore.smbPassword.orEmpty()
-        com.music.bitchord.data.smb.SmbAuth.update(
+        smbPassword.value = secrets.smbPassword.orEmpty()
+        host.updateSmbAuth(
             smbHost.value,
             smbShare.value,
             smbBasePath.value,
             smbUsername.value,
             smbPassword.value,
         )
-        com.music.bitchord.data.webdav.WebDavAuth.update(
+        host.updateWebDavAuth(
             webdavUrl.value,
             webdavUsername.value,
             webdavPassword.value,
         )
         pinnedPlaylists.value = readPinnedPlaylists()
-        discordToken.value = authStore.discordToken.orEmpty()
+        discordToken.value = secrets.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
         discordAvatar.value = prefs.getString(KEY_DISCORD_AVATAR, "").orEmpty()
@@ -1485,34 +1471,6 @@ object AppSettings {
     private fun readDownloadQuality(): DownloadQuality {
         val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.LOSSLESS
         return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
-    }
-
-    /**
-     * Track the active network so [effectiveAudioQuality] can answer without
-     * touching ConnectivityManager. Stream resolution happens off the main
-     * thread mid-playback; a callback keeps that lookup off the hot path and
-     * lets the settings page show which ceiling is currently in force.
-     */
-    private fun watchConnection(context: Context) {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val refresh = {
-            meteredConnection.value = runCatching {
-                if (manager.activeNetwork == null) null else manager.isActiveNetworkMetered
-            }.getOrNull()
-        }
-        refresh()
-        runCatching {
-            manager.registerDefaultNetworkCallback(
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = refresh()
-                    override fun onLost(network: Network) = refresh()
-                    override fun onCapabilitiesChanged(
-                        network: Network,
-                        capabilities: NetworkCapabilities,
-                    ) = refresh()
-                },
-            )
-        }
     }
 
     fun setAutoplay(value: Boolean) {
@@ -1610,7 +1568,7 @@ object AppSettings {
     // At either edge, skip the generation already in flight. Even a rapid
     // off/on round trip cannot revive the artwork on a renderer just mounting.
     private fun artworkCutoff(previous: Long): Long =
-        maxOf(previous, AutoMixVisualFeed.state.value?.generation ?: 0L)
+        maxOf(previous, host.autoMixVisualFeedGeneration() ?: 0L)
 
     fun setSleepTimerFadeOut(value: Boolean) {
         sleepTimerFadeOut.value = value
@@ -1641,7 +1599,7 @@ object AppSettings {
         youtubePremiumAudio.value = value
         prefs.edit().putBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, value).apply()
         // Remembered URLs were picked under the old route; the next play asks again.
-        StreamResolver.forgetResolved()
+        host.forgetResolvedStreams()
     }
 
     fun setSpatialAudio(value: Boolean) {
@@ -2156,7 +2114,7 @@ object AppSettings {
         // Disconnecting is a sign-out: the listens waiting to be delivered
         // belong to the account that just left and must not be sent under the
         // next one, nor left on disk for it to find.
-        if (value.isBlank()) ScrobbleRetry.clearLastFm()
+        if (value.isBlank()) host.clearLastFmRetry()
     }
 
     fun setLastfmApiKey(value: String) {
@@ -2177,7 +2135,7 @@ object AppSettings {
     fun setSpotifySpdcToken(value: String) {
         spotifySpdcToken.value = value
         putSecret(KEY_SPOTIFY_SPDC_TOKEN, value)
-        SpotifyToken.invalidate()
+        host.invalidateSpotifyToken()
     }
 
     fun setLastfmScrobbleEnabled(value: Boolean) {
@@ -2273,7 +2231,7 @@ object AppSettings {
     fun setListenBrainzToken(value: String) {
         listenBrainzToken.value = value
         putSecret(KEY_LISTENBRAINZ_TOKEN, value)
-        if (value.isBlank()) ScrobbleRetry.clearListenBrainz()
+        if (value.isBlank()) host.clearListenBrainzRetry()
     }
 
     fun setListenBrainzPrimaryArtistOnly(value: Boolean) {
@@ -2301,7 +2259,7 @@ object AppSettings {
     fun setResonanceApiKey(value: String) {
         resonanceApiKey.value = value
         putSecret(KEY_RESONANCE_API_KEY, value)
-        if (value.isBlank()) ScrobbleRetry.clearResonance()
+        if (value.isBlank()) host.clearResonanceRetry()
     }
 
     fun setResonancePrimaryArtistOnly(value: Boolean) {
@@ -2326,7 +2284,7 @@ object AppSettings {
     /** Writes through to the encrypted store; pass "" to disconnect. */
     fun setDiscordToken(value: String) {
         discordToken.value = value
-        authStore.discordToken = value.ifEmpty { null }
+        secrets.discordToken = value.ifEmpty { null }
     }
 
     fun setDiscordAccount(username: String, name: String, avatar: String?) {
@@ -2465,7 +2423,7 @@ object AppSettings {
     /** Writes through to the encrypted store; pass "" to forget. */
     fun setWebDavPassword(value: String) {
         webdavPassword.value = value
-        authStore.webdavPassword = value.ifEmpty { null }
+        secrets.webdavPassword = value.ifEmpty { null }
         publishWebDavAuth()
     }
 
@@ -2506,7 +2464,7 @@ object AppSettings {
     /** Writes through to the encrypted store; pass "" to forget. */
     fun setSmbPassword(value: String) {
         smbPassword.value = value
-        authStore.smbPassword = value.ifEmpty { null }
+        secrets.smbPassword = value.ifEmpty { null }
         publishSmbAuth()
     }
 
@@ -2519,8 +2477,8 @@ object AppSettings {
     }
 
     private fun publishSmbAuth() {
-        if (!this::prefs.isInitialized || !this::authStore.isInitialized) return
-        com.music.bitchord.data.smb.SmbAuth.update(
+        if (!this::prefs.isInitialized || !this::secrets.isInitialized) return
+        host.updateSmbAuth(
             smbHost.value,
             smbShare.value,
             smbBasePath.value,
@@ -2530,8 +2488,8 @@ object AppSettings {
     }
 
     private fun publishWebDavAuth() {
-        if (!this::prefs.isInitialized || !this::authStore.isInitialized) return
-        com.music.bitchord.data.webdav.WebDavAuth.update(
+        if (!this::prefs.isInitialized || !this::secrets.isInitialized) return
+        host.updateWebDavAuth(
             webdavUrl.value,
             webdavUsername.value,
             webdavPassword.value,
@@ -2748,6 +2706,13 @@ object AppSettings {
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
+    /**
+     * media3's repeat-mode integer, kept literal so a value written on Android
+     * still reads back the same here — the player side of common code speaks
+     * these numbers directly.
+     */
+    private const val REPEAT_OFF = 0
+
     private const val KEY_REPEAT_MODE = "repeat_mode"
     private const val KEY_NERD_STATS = "show_nerd_stats"
     private const val KEY_BEST_PART = "show_best_part"
