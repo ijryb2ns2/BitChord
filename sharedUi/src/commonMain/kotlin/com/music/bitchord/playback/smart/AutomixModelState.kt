@@ -5,9 +5,9 @@ package com.music.bitchord.playback.smart
  * `when` is the original one — shape unchanged from the nested original.
  */
 sealed interface AutomixModelState {
-    data object Ready : State
+    data object Ready : AutomixModelState
     /** Not on disk, and nothing fetching them: Automix is off, or has not asked yet. */
-    data object Missing : State
-    data class Downloading(val fraction: Float) : State
-    data object Failed : State
+    data object Missing : AutomixModelState
+    data class Downloading(val fraction: Float) : AutomixModelState
+    data object Failed : AutomixModelState
 }
