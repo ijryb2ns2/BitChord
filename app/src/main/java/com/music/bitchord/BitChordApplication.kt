@@ -44,7 +44,6 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.settings.AndroidAppSettingsHost
 import com.music.bitchord.data.settings.AndroidSettingsHost
-import com.music.bitchord.data.settings.SettingsHost
 import com.music.bitchord.data.settings.AuthStoreSecrets
 import com.music.bitchord.data.settings.PreferencesPlatform
 import com.music.bitchord.data.settings.openPreferences

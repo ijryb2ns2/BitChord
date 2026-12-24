@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.music.bitchord.AppIcon
 import com.music.bitchord.connect.LanConnect
 import com.music.bitchord.data.backup.BackupFrequency
