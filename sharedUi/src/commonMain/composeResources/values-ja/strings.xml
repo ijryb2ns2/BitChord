@@ -673,4 +673,10 @@
 <string name="wear_os_value_none">ウォッチなし</string>
 <string name="wear_os_value_not_installed">未インストール</string>
 <string name="wear_os_value_up_to_date">最新</string>
+<string name="drive_backup_row_subtitle">Replay をすべてのデバイスでバックアップ・同期</string>
+<string name="drive_device_not_set">デバイスを選択</string>
+<string name="drive_frequency_daily">毎日</string>
+<string name="drive_frequency_monthly">毎月</string>
+<string name="drive_frequency_weekly">毎週</string>
+<string name="drive_sign_in_again">ログイン</string>
 </resources>

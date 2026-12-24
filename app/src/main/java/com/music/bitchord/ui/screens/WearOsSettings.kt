@@ -54,7 +54,6 @@ import com.music.bitchord.wear.WatchUpdateState
  * Settings' way in: one row, with what is true of the watches right now on the
  * right, opening [WearOsScreen].
  */
-@Composable
 /**
  * Settings → BitChord for Wear OS, a page of its own: every watch paired with
  * this phone, whether it has this build of BitChord, and the one action that

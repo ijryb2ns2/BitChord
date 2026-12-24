@@ -897,7 +897,7 @@ fun SettingsScreen(
                                 composeStringResource(Res.string.retry),
                             )
                         },
-                        onClick = AutomixModels::download,
+                        onClick = { SettingsPlatform.host.downloadAutomixModels() },
                         trailing = {},
                     )
                     AutomixModelState.Ready -> SettingsRow(
@@ -922,7 +922,7 @@ fun SettingsScreen(
                                 composeStringResource(Res.string.automix_model_download, (SettingsPlatform.host.automixMissingBytes / 1_000_000).toInt()),
                             )
                         },
-                        onClick = AutomixModels::download,
+                        onClick = { SettingsPlatform.host.downloadAutomixModels() },
                         trailing = {},
                     )
                 }
@@ -2183,7 +2183,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = false
-                    pickBackupOpen(listOf("application/json", "text/plain", "*/*"))
+                    pickBackupImport(listOf("application/json", "text/plain", "*/*"))
                 }) {
                     Text(composeStringResource(Res.string.choose_file))
                 }
@@ -2346,6 +2346,7 @@ private fun AutomixPerformanceMode.localizedLabel(): String = composeStringResou
 )
 
 /** The Connect-to-PC row: live LAN state behind the shared settings row. */
+@Composable
 fun ConnectSettingsRow(onClick: () -> Unit) {
     val lan by SettingsPlatform.host.connectLan.collectAsStateWithLifecycle()
     SettingsRow(
@@ -2365,6 +2366,7 @@ fun ConnectSettingsRow(onClick: () -> Unit) {
 }
 
 /** The Wear OS row: install state behind the shared settings row. */
+@Composable
 fun WearOsSettingsRow(onClick: () -> Unit) {
     LaunchedEffect(Unit) { SettingsPlatform.host.refreshWatches() }
     val watch by SettingsPlatform.host.wearWatch.collectAsStateWithLifecycle()
@@ -2377,6 +2379,27 @@ fun WearOsSettingsRow(onClick: () -> Unit) {
             WearWatchState.UPDATE_AVAILABLE -> composeStringResource(Res.string.wear_os_update_available)
             WearWatchState.NOT_INSTALLED -> composeStringResource(Res.string.wear_os_value_not_installed)
             WearWatchState.UP_TO_TO_DATE -> composeStringResource(Res.string.wear_os_value_up_to_date)
+        },
+        onClick = onClick,
+    )
+}
+
+/** The Google Drive backup row: account standing behind the shared row. */
+@Composable
+fun DriveBackupSettingsRow(title: String, onClick: () -> Unit) {
+    val drive by SettingsPlatform.host.driveBackup.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Cloud,
+        title = title,
+        subtitle = composeStringResource(Res.string.drive_backup_row_subtitle),
+        value = when {
+            !drive.hasAccount -> composeStringResource(Res.string.off)
+            drive.needsSignIn -> composeStringResource(Res.string.drive_sign_in_again)
+            drive.needsDevice -> composeStringResource(Res.string.drive_device_not_set)
+            drive.frequency == DriveFrequencyView.OFF -> composeStringResource(Res.string.off)
+            drive.frequency == DriveFrequencyView.DAILY -> composeStringResource(Res.string.drive_frequency_daily)
+            drive.frequency == DriveFrequencyView.WEEKLY -> composeStringResource(Res.string.drive_frequency_weekly)
+            else -> composeStringResource(Res.string.drive_frequency_monthly)
         },
         onClick = onClick,
     )

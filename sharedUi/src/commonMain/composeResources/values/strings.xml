@@ -798,4 +798,10 @@
 <string name="wear_os_value_none">No watch</string>
 <string name="wear_os_value_not_installed">Not installed</string>
 <string name="wear_os_value_up_to_date">Up to date</string>
+<string name="drive_backup_row_subtitle">Back up and sync Replay across your devices</string>
+<string name="drive_device_not_set">Choose device</string>
+<string name="drive_frequency_daily">Daily</string>
+<string name="drive_frequency_monthly">Monthly</string>
+<string name="drive_frequency_weekly">Weekly</string>
+<string name="drive_sign_in_again">Sign in</string>
 </resources>

@@ -665,4 +665,10 @@
 <string name="wear_os_value_none">沒有手錶</string>
 <string name="wear_os_value_not_installed">未安裝</string>
 <string name="wear_os_value_up_to_date">已是最新</string>
+<string name="drive_backup_row_subtitle">在你的所有裝置間備份並同步 Replay</string>
+<string name="drive_device_not_set">選擇裝置</string>
+<string name="drive_frequency_daily">每天</string>
+<string name="drive_frequency_monthly">每月</string>
+<string name="drive_frequency_weekly">每週</string>
+<string name="drive_sign_in_again">登入</string>
 </resources>

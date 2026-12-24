@@ -83,6 +83,12 @@ interface SettingsHost {
     val karaokeUnsupported: StateFlow<Boolean>
     fun setKaraokeAlertAsking(asking: Boolean)
 
+    /** Google Drive backup state for its settings row. */
+    val driveBackup: StateFlow<DriveBackupView>
+
+    /** Kick off the AutoMix model download (the row's action). */
+    fun downloadAutomixModels()
+
     /** Backup round trip; the summaries carry what the rows print. */
     fun backupSuggestedName(): String
     suspend fun exportBackup(uriString: String): Result<Int>
@@ -124,3 +130,13 @@ data class ConnectLanView(
 enum class WearWatchState { UNKNOWN, NONE, UPDATE_AVAILABLE, NOT_INSTALLED, UP_TO_TO_DATE }
 
 data class WearWatchView(val state: WearWatchState = WearWatchState.UNKNOWN)
+
+enum class DriveFrequencyView { OFF, DAILY, WEEKLY, MONTHLY }
+
+/** What the Drive-backup row prints, with frequency pre-flattened. */
+data class DriveBackupView(
+    val hasAccount: Boolean = false,
+    val needsSignIn: Boolean = false,
+    val needsDevice: Boolean = false,
+    val frequency: DriveFrequencyView = DriveFrequencyView.OFF,
+)

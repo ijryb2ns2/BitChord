@@ -680,4 +680,10 @@
 <string name="wear_os_value_none">कोई घड़ी नहीं</string>
 <string name="wear_os_value_not_installed">इंस्टॉल नहीं है</string>
 <string name="wear_os_value_up_to_date">अप-टू-डेट</string>
+<string name="drive_backup_row_subtitle">अपने सभी डिवाइस पर Replay का बैकअप और सिंक करें</string>
+<string name="drive_device_not_set">डिवाइस चुनें</string>
+<string name="drive_frequency_daily">रोज़ाना</string>
+<string name="drive_frequency_monthly">मासिक</string>
+<string name="drive_frequency_weekly">साप्ताहिक</string>
+<string name="drive_sign_in_again">साइन इन करें</string>
 </resources>

@@ -51,23 +51,6 @@ import kotlinx.coroutines.launch
  * Settings → Backup and Restore's way in: one row, with how often it syncs on the
  * right, opening [DriveBackupScreen].
  */
-@Composable
-internal fun DriveBackupSettingsRow(title: String, onClick: () -> Unit) {
-    val settings by DriveBackup.settings.collectAsStateWithLifecycle()
-    SettingsRow(
-        icon = SfIcons.Cloud,
-        title = title,
-        subtitle = stringResource(R.string.drive_backup_row_subtitle),
-        value = when {
-            settings.account == null -> stringResource(R.string.off)
-            settings.needsSignIn -> stringResource(R.string.drive_sign_in_again)
-            settings.needsDevice -> stringResource(R.string.drive_device_not_set)
-            else -> settings.frequency.label()
-        },
-        onClick = onClick,
-    )
-}
-
 /**
  * Settings → Backup and Restore → Google Drive backup, a page of its own: the account,
  * the last sync and a progress bar while one runs, which device this phone

@@ -774,4 +774,10 @@
 <string name="wear_os_value_none">워치 없음</string>
 <string name="wear_os_value_not_installed">설치되지 않음</string>
 <string name="wear_os_value_up_to_date">최신 버전</string>
+<string name="drive_backup_row_subtitle">모든 기기에서 Replay 백업 및 동기화</string>
+<string name="drive_device_not_set">기기 선택</string>
+<string name="drive_frequency_daily">매일</string>
+<string name="drive_frequency_monthly">매월</string>
+<string name="drive_frequency_weekly">매주</string>
+<string name="drive_sign_in_again">로그인</string>
 </resources>

@@ -674,4 +674,10 @@
 <string name="connect_off">關閉</string>
 <string name="connect_paired_count">已配對 %1$d 台</string>
 <string name="connect_subtitle">透過 Wi-Fi、熱點或 USB 在桌面版 BitChord 上播放</string>
+<string name="drive_backup_row_subtitle">在你的所有裝置間備份並同步 Replay</string>
+<string name="drive_device_not_set">選擇裝置</string>
+<string name="drive_frequency_daily">每天</string>
+<string name="drive_frequency_monthly">每月</string>
+<string name="drive_frequency_weekly">每週</string>
+<string name="drive_sign_in_again">登入</string>
 </resources>

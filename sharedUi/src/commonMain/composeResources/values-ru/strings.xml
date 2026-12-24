@@ -690,4 +690,10 @@
 <string name="wear_os_value_none">Нет часов</string>
 <string name="wear_os_value_not_installed">Не установлено</string>
 <string name="wear_os_value_up_to_date">Актуальная версия</string>
+<string name="drive_backup_row_subtitle">Копирование и синхронизация Replay между устройствами</string>
+<string name="drive_device_not_set">Выбрать устройство</string>
+<string name="drive_frequency_daily">Ежедневно</string>
+<string name="drive_frequency_monthly">Ежемесячно</string>
+<string name="drive_frequency_weekly">Еженедельно</string>
+<string name="drive_sign_in_again">Войти</string>
 </resources>

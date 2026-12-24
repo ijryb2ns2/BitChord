@@ -773,4 +773,10 @@
 <string name="wear_os_value_none">بدون ساعت</string>
 <string name="wear_os_value_not_installed">نصب نشده</string>
 <string name="wear_os_value_up_to_date">به‌روز</string>
+<string name="drive_backup_row_subtitle">پشتیبان‌گیری و همگام‌سازی بازپخش بین دستگاه‌هایتان</string>
+<string name="drive_device_not_set">انتخاب دستگاه</string>
+<string name="drive_frequency_daily">روزانه</string>
+<string name="drive_frequency_monthly">ماهانه</string>
+<string name="drive_frequency_weekly">هفتگی</string>
+<string name="drive_sign_in_again">ورود</string>
 </resources>

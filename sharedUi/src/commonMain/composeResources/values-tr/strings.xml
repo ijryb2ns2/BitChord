@@ -680,4 +680,10 @@
 <string name="wear_os_value_none">Saat yok</string>
 <string name="wear_os_value_not_installed">Yüklü değil</string>
 <string name="wear_os_value_up_to_date">Güncel</string>
+<string name="drive_backup_row_subtitle">Replay\'i tüm cihazlarınızda yedekleyin ve eşitleyin</string>
+<string name="drive_device_not_set">Cihaz seç</string>
+<string name="drive_frequency_daily">Günlük</string>
+<string name="drive_frequency_monthly">Aylık</string>
+<string name="drive_frequency_weekly">Haftalık</string>
+<string name="drive_sign_in_again">Oturum aç</string>
 </resources>

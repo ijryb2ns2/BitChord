@@ -673,4 +673,10 @@
 <string name="wear_os_value_none">Tidak ada jam tangan</string>
 <string name="wear_os_value_not_installed">Belum terpasang</string>
 <string name="wear_os_value_up_to_date">Terbaru</string>
+<string name="drive_backup_row_subtitle">Cadangkan dan sinkronkan Replay di semua perangkat Anda</string>
+<string name="drive_device_not_set">Pilih perangkat</string>
+<string name="drive_frequency_daily">Harian</string>
+<string name="drive_frequency_monthly">Bulanan</string>
+<string name="drive_frequency_weekly">Mingguan</string>
+<string name="drive_sign_in_again">Masuk</string>
 </resources>

@@ -673,4 +673,10 @@
 <string name="wear_os_value_none">Không có đồng hồ</string>
 <string name="wear_os_value_not_installed">Chưa cài đặt</string>
 <string name="wear_os_value_up_to_date">Mới nhất</string>
+<string name="drive_backup_row_subtitle">Sao lưu và đồng bộ Replay trên mọi thiết bị</string>
+<string name="drive_device_not_set">Chọn thiết bị</string>
+<string name="drive_frequency_daily">Hằng ngày</string>
+<string name="drive_frequency_monthly">Hằng tháng</string>
+<string name="drive_frequency_weekly">Hằng tuần</string>
+<string name="drive_sign_in_again">Đăng nhập</string>
 </resources>

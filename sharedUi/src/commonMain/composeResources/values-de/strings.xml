@@ -680,4 +680,10 @@
 <string name="wear_os_value_none">Keine Uhr</string>
 <string name="wear_os_value_not_installed">Nicht installiert</string>
 <string name="wear_os_value_up_to_date">Aktuell</string>
+<string name="drive_backup_row_subtitle">Replay auf all deinen Geräten sichern und synchronisieren</string>
+<string name="drive_device_not_set">Gerät wählen</string>
+<string name="drive_frequency_daily">Täglich</string>
+<string name="drive_frequency_monthly">Monatlich</string>
+<string name="drive_frequency_weekly">Wöchentlich</string>
+<string name="drive_sign_in_again">Anmelden</string>
 </resources>

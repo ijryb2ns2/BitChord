@@ -680,4 +680,10 @@
 <string name="wear_os_value_none">Nenhum relógio</string>
 <string name="wear_os_value_not_installed">Não instalado</string>
 <string name="wear_os_value_up_to_date">Atualizado</string>
+<string name="drive_backup_row_subtitle">Backup e sincronização do Replay entre seus dispositivos</string>
+<string name="drive_device_not_set">Escolher dispositivo</string>
+<string name="drive_frequency_daily">Diário</string>
+<string name="drive_frequency_monthly">Mensal</string>
+<string name="drive_frequency_weekly">Semanal</string>
+<string name="drive_sign_in_again">Entrar</string>
 </resources>

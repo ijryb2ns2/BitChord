@@ -32,7 +32,6 @@ import com.music.bitchord.ui.icons.SfIcons
  * Settings' way in to BitChord Connect, under Listen Together: the PCs this
  * phone plays with, and how many of them are here right now.
  */
-@Composable
 /**
  * Settings → Connect to PC: whether the BitChord desktop app on this network
  * can find this phone, what it calls the phone, and the PCs paired with it.

@@ -673,4 +673,10 @@
 <string name="wear_os_value_none">没有手表</string>
 <string name="wear_os_value_not_installed">未安装</string>
 <string name="wear_os_value_up_to_date">已是最新</string>
+<string name="drive_backup_row_subtitle">在你的所有设备间备份并同步 Replay</string>
+<string name="drive_device_not_set">选择设备</string>
+<string name="drive_frequency_daily">每天</string>
+<string name="drive_frequency_monthly">每月</string>
+<string name="drive_frequency_weekly">每周</string>
+<string name="drive_sign_in_again">登录</string>
 </resources>

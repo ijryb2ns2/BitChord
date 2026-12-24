@@ -688,4 +688,10 @@
 <string name="wear_os_value_none">Brak zegarka</string>
 <string name="wear_os_value_not_installed">Nie zainstalowano</string>
 <string name="wear_os_value_up_to_date">Aktualna</string>
+<string name="drive_backup_row_subtitle">Kopia i synchronizacja Replay na wszystkich urządzeniach</string>
+<string name="drive_device_not_set">Wybierz urządzenie</string>
+<string name="drive_frequency_daily">Codziennie</string>
+<string name="drive_frequency_monthly">Co miesiąc</string>
+<string name="drive_frequency_weekly">Co tydzień</string>
+<string name="drive_sign_in_again">Zaloguj się</string>
 </resources>

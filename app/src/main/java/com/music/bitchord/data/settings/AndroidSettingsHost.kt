@@ -9,6 +9,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import com.music.bitchord.AppIcon
 import com.music.bitchord.connect.LanConnect
+import com.music.bitchord.data.backup.BackupFrequency
+import com.music.bitchord.data.backup.DriveBackup
+import com.music.bitchord.ui.screens.DriveBackupView
+import com.music.bitchord.ui.screens.DriveFrequencyView
+import com.music.bitchord.smart.AutomixModels
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.sources.DeviceCodecs
@@ -154,6 +159,27 @@ class AndroidSettingsHost(
 
     override fun setKaraokeAlertAsking(asking: Boolean) {
         KaraokeAlert.asking = asking
+    }
+
+    override val driveBackup: StateFlow<DriveBackupView> =
+        DriveBackup.settings
+            .map { s ->
+                DriveBackupView(
+                    hasAccount = s.account != null,
+                    needsSignIn = s.needsSignIn,
+                    needsDevice = s.needsDevice,
+                    frequency = when (s.frequency) {
+                        BackupFrequency.OFF -> DriveFrequencyView.OFF
+                        BackupFrequency.DAILY -> DriveFrequencyView.DAILY
+                        BackupFrequency.WEEKLY -> DriveFrequencyView.WEEKLY
+                        BackupFrequency.MONTHLY -> DriveFrequencyView.MONTHLY
+                    },
+                )
+            }
+            .stateIn(scope, SharingStarted.Eagerly, DriveBackupView())
+
+    override fun downloadAutomixModels() {
+        AutomixModels.download()
     }
 
     override fun backupSuggestedName(): String = Backup.suggestedName()
