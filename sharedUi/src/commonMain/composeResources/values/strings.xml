@@ -771,4 +771,23 @@
         <item quantity="one">%1$d month of listening</item>
         <item quantity="other">%1$d months of listening</item>
     </plurals>
+<string name="chinese_simplified">Chinese (Simplified)</string>
+<string name="chinese_traditional">Chinese (Traditional)</string>
+<string name="french">French</string>
+<string name="german">German</string>
+<string name="hebrew">Hebrew</string>
+<string name="hindi">Hindi</string>
+<string name="indonesian">Indonesian</string>
+<string name="italian">Italian</string>
+<string name="japanese">Japanese</string>
+<string name="korean">Korean</string>
+<string name="persian">Persian</string>
+<string name="polish">Polish</string>
+<string name="portuguese">Portuguese</string>
+<string name="russian">Russian</string>
+<string name="spanish">Spanish</string>
+<string name="swedish">Swedish</string>
+<string name="thai">Thai</string>
+<string name="turkish">Turkish</string>
+<string name="vietnamese">Vietnamese</string>
 </resources>

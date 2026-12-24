@@ -653,4 +653,23 @@
         <item quantity="one">%1$d aylık dinleme</item>
         <item quantity="other">%1$d aylık dinleme</item>
     </plurals>
+<string name="chinese_simplified">Çince (Basitleştirilmiş)</string>
+<string name="chinese_traditional">Çince (Geleneksel)</string>
+<string name="french">Fransızca</string>
+<string name="german">Almanca</string>
+<string name="hebrew">İbranice</string>
+<string name="hindi">Hintçe</string>
+<string name="indonesian">Endonezce</string>
+<string name="italian">İtalyanca</string>
+<string name="japanese">Japonca</string>
+<string name="korean">Korece</string>
+<string name="persian">Farsça</string>
+<string name="polish">Lehçe</string>
+<string name="portuguese">Portekizce</string>
+<string name="russian">Rusça</string>
+<string name="spanish">İspanyolca</string>
+<string name="swedish">İsveççe</string>
+<string name="thai">Tayca</string>
+<string name="turkish">Türkçe</string>
+<string name="vietnamese">Vietnamca</string>
 </resources>

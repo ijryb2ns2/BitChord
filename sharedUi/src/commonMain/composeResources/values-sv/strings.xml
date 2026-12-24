@@ -768,4 +768,23 @@
         <item quantity="one">%1$d månad av lyssning</item>
         <item quantity="other">%1$d månader av lyssning</item>
     </plurals>
+<string name="chinese_simplified">Kinesiska (förenklad)</string>
+<string name="chinese_traditional">Kinesiska (traditionell)</string>
+<string name="french">Franska</string>
+<string name="german">Tyska</string>
+<string name="hebrew">Hebreiska</string>
+<string name="hindi">Hindi</string>
+<string name="indonesian">Indonesiska</string>
+<string name="italian">Italienska</string>
+<string name="japanese">Japanska</string>
+<string name="korean">Koreanska</string>
+<string name="persian">Persiska</string>
+<string name="polish">Polska</string>
+<string name="portuguese">Portugisiska</string>
+<string name="russian">Ryska</string>
+<string name="spanish">Spanska</string>
+<string name="swedish">Svenska</string>
+<string name="thai">Thailändska</string>
+<string name="turkish">Turkiska</string>
+<string name="vietnamese">Vietnamesiska</string>
 </resources>

@@ -646,4 +646,23 @@
 <plurals name="listening_month_count">
         <item quantity="other">%1$d bulan mendengarkan</item>
     </plurals>
+<string name="chinese_simplified">China (Sederhana)</string>
+<string name="chinese_traditional">China (Tradisional)</string>
+<string name="french">Prancis</string>
+<string name="german">Jerman</string>
+<string name="hebrew">Ibrani</string>
+<string name="hindi">Hindi</string>
+<string name="indonesian">Indonesia</string>
+<string name="italian">Italia</string>
+<string name="japanese">Jepang</string>
+<string name="korean">Korea</string>
+<string name="persian">Persia</string>
+<string name="polish">Polandia</string>
+<string name="portuguese">Portugis</string>
+<string name="russian">Rusia</string>
+<string name="spanish">Spanyol</string>
+<string name="swedish">Swedia</string>
+<string name="thai">Thai</string>
+<string name="turkish">Turki</string>
+<string name="vietnamese">Vietnam</string>
 </resources>

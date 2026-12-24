@@ -646,4 +646,23 @@
 <plurals name="listening_month_count">
         <item quantity="other">ฟังมาแล้ว %1$d เดือน</item>
     </plurals>
+<string name="chinese_simplified">จีน (ตัวย่อ)</string>
+<string name="chinese_traditional">จีน (ตัวเต็ม)</string>
+<string name="french">ฝรั่งเศส</string>
+<string name="german">เยอรมัน</string>
+<string name="hebrew">ฮีบรู</string>
+<string name="hindi">ฮินดี</string>
+<string name="indonesian">อินโดนีเซีย</string>
+<string name="italian">อิตาลี</string>
+<string name="japanese">ญี่ปุ่น</string>
+<string name="korean">เกาหลี</string>
+<string name="persian">เปอร์เซีย</string>
+<string name="polish">โปแลนด์</string>
+<string name="portuguese">โปรตุเกส</string>
+<string name="russian">รัสเซีย</string>
+<string name="spanish">สเปน</string>
+<string name="swedish">สวีเดน</string>
+<string name="thai">ไทย</string>
+<string name="turkish">ตุรกี</string>
+<string name="vietnamese">Vietnamese</string>
 </resources>

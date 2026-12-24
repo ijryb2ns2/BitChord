@@ -747,4 +747,23 @@
         <item quantity="one">%1$d개월 동안 감상</item>
         <item quantity="other">%1$d개월 동안 감상</item>
     </plurals>
+<string name="chinese_simplified">중국어 (간체)</string>
+<string name="chinese_traditional">중국어 (번체)</string>
+<string name="french">프랑스어</string>
+<string name="german">독일어</string>
+<string name="hebrew">히브리어</string>
+<string name="hindi">힌디어</string>
+<string name="indonesian">인도네시아어</string>
+<string name="italian">이탈리아어</string>
+<string name="japanese">일본어</string>
+<string name="korean">한국어</string>
+<string name="persian">페르시아어</string>
+<string name="polish">폴란드어</string>
+<string name="portuguese">포르투갈어</string>
+<string name="russian">러시아어</string>
+<string name="spanish">스페인어</string>
+<string name="swedish">스웨덴어</string>
+<string name="thai">태국어</string>
+<string name="turkish">터키어</string>
+<string name="vietnamese">베트남어</string>
 </resources>

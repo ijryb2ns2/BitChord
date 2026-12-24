@@ -653,4 +653,23 @@
         <item quantity="one">חודש %1$d של האזנה</item>
         <item quantity="other">%1$d חודשי האזנה</item>
     </plurals>
+<string name="chinese_simplified">סינית (מפושטת)</string>
+<string name="chinese_traditional">סינית (מסורתית)</string>
+<string name="french">צרפתית</string>
+<string name="german">גרמנית</string>
+<string name="hebrew">עברית</string>
+<string name="hindi">הינדי</string>
+<string name="indonesian">אינדונזית</string>
+<string name="italian">איטלקית</string>
+<string name="japanese">יפנית</string>
+<string name="korean">קוריאנית</string>
+<string name="persian">פרסית</string>
+<string name="polish">פולנית</string>
+<string name="portuguese">פורטוגזית</string>
+<string name="russian">רוסית</string>
+<string name="spanish">ספרדית</string>
+<string name="swedish">שוודית</string>
+<string name="thai">תאית</string>
+<string name="turkish">טורקית</string>
+<string name="vietnamese">וייטנאמית</string>
 </resources>

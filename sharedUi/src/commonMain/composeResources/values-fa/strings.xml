@@ -746,4 +746,23 @@
         <item quantity="one">%1$d ماه شنیدن</item>
         <item quantity="other">%1$d ماه شنیدن</item>
     </plurals>
+<string name="chinese_simplified">چینی (ساده‌شده)</string>
+<string name="chinese_traditional">چینی (سنتی)</string>
+<string name="french">فرانسوی</string>
+<string name="german">آلمانی</string>
+<string name="hebrew">عبری</string>
+<string name="hindi">هندی</string>
+<string name="indonesian">اندونزیایی</string>
+<string name="italian">ایتالیایی</string>
+<string name="japanese">ژاپنی</string>
+<string name="korean">کره‌ای</string>
+<string name="persian">فارسی</string>
+<string name="polish">لهستانی</string>
+<string name="portuguese">پرتغالی</string>
+<string name="russian">روسی</string>
+<string name="spanish">اسپانیایی</string>
+<string name="swedish">سوئدی</string>
+<string name="thai">تایلندی</string>
+<string name="turkish">ترکی</string>
+<string name="vietnamese">ویتنامی</string>
 </resources>

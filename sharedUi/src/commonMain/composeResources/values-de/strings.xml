@@ -653,4 +653,23 @@
         <item quantity="one">%1$d Monat Hörverlauf</item>
         <item quantity="other">%1$d Monate Hörverlauf</item>
     </plurals>
+<string name="chinese_simplified">Chinesisch (vereinfacht)</string>
+<string name="chinese_traditional">Chinesisch (traditionell)</string>
+<string name="french">Französisch</string>
+<string name="german">Deutsch</string>
+<string name="hebrew">Hebräisch</string>
+<string name="hindi">Hindi</string>
+<string name="indonesian">Indonesisch</string>
+<string name="italian">Italienisch</string>
+<string name="japanese">Japanisch</string>
+<string name="korean">Koreanisch</string>
+<string name="persian">Persisch</string>
+<string name="polish">Polnisch</string>
+<string name="portuguese">Portugiesisch</string>
+<string name="russian">Russisch</string>
+<string name="spanish">Spanisch</string>
+<string name="swedish">Schwedisch</string>
+<string name="thai">Thailändisch</string>
+<string name="turkish">Türkisch</string>
+<string name="vietnamese">Vietnamesisch</string>
 </resources>

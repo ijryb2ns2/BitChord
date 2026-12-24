@@ -646,4 +646,23 @@
 <plurals name="listening_month_count">
         <item quantity="other">%1$d tháng nghe nhạc</item>
     </plurals>
+<string name="chinese_simplified">Tiếng Trung (Giản thể)</string>
+<string name="chinese_traditional">Tiếng Trung (Phồn thể)</string>
+<string name="french">Tiếng Pháp</string>
+<string name="german">Tiếng Đức</string>
+<string name="hebrew">Tiếng Do Thái</string>
+<string name="hindi">Tiếng Hindi</string>
+<string name="indonesian">Tiếng Indonesia</string>
+<string name="italian">Tiếng Ý</string>
+<string name="japanese">Tiếng Nhật</string>
+<string name="korean">Tiếng Hàn</string>
+<string name="persian">Tiếng Ba Tư</string>
+<string name="polish">Tiếng Ba Lan</string>
+<string name="portuguese">Tiếng Bồ Đào Nha</string>
+<string name="russian">Tiếng Nga</string>
+<string name="spanish">Tiếng Tây Ban Nha</string>
+<string name="swedish">Tiếng Thụy Điển</string>
+<string name="thai">Thai</string>
+<string name="turkish">Tiếng Thổ Nhĩ Kỳ</string>
+<string name="vietnamese">Tiếng Việt</string>
 </resources>
