@@ -13,7 +13,6 @@ import com.music.bitchord.data.backup.BackupFrequency
 import com.music.bitchord.data.backup.DriveBackup
 import com.music.bitchord.ui.screens.DriveBackupView
 import com.music.bitchord.ui.screens.DriveFrequencyView
-import com.music.bitchord.smart.AutomixModels
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.sources.DeviceCodecs
@@ -60,14 +59,14 @@ class AndroidSettingsHost(
 
     override val party: StateFlow<PartySettingsView> =
         ListenTogether.state
-            . { s ->
+            .map { s ->
                 PartySettingsView(code = s.code, memberCount = s.members.size, inParty = s.inParty)
             }
             .stateIn(scope, SharingStarted.Eagerly, PartySettingsView())
 
     override val audioRoute: StateFlow<OutputRouteView> =
         AudioOutputStatus.current
-            . { s ->
+            .map { s ->
                 OutputRouteView(
                     sink = s.sink,
                     deviceName = s.deviceName,
