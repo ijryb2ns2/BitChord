@@ -240,7 +240,7 @@ object SfIcons {
     val Video: ImageVector by lazy { bold(SfSymbols.Monochrome.SFVideo) }
 
     /** Added to every line, in the symbols' own units: Regular's ~1.7 to Bold's ~2.6. */
-    internal const val BOLD_STROKE = 0.9f
+    const val BOLD_STROKE = 0.9f
 
     /**
      * The port cuts every symbol to its own bounds, so drawn as it comes each one
@@ -250,10 +250,10 @@ object SfIcons {
      * symbol goes onto one square canvas of [CANVAS] units, at the units it was
      * drawn in, centred — only one too large for the canvas is scaled to fit.
      */
-    internal const val CANVAS = 31f
+    const val CANVAS = 31f
 
     /** A [width]×[height] drawing, in symbol units, centred on the shared canvas. */
-    internal inline fun canvas(
+    inline fun canvas(
         name: String,
         width: Float,
         height: Float,
@@ -300,7 +300,7 @@ object SfIcons {
      * [extraStroke] more line — Bold's by default. Give it Apple's own Regular
      * vectors: a symbol already made bold here would be thickened twice.
      */
-    internal fun copyInto(builder: ImageVector.Builder, group: VectorGroup, extraStroke: Float = BOLD_STROKE) {
+    fun copyInto(builder: ImageVector.Builder, group: VectorGroup, extraStroke: Float = BOLD_STROKE) {
         for (node in group) {
             when (node) {
                 is VectorGroup -> {

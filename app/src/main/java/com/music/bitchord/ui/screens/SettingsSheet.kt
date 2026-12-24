@@ -2347,13 +2347,6 @@ fun SettingsScreen(
     }
 }
 
-/** "3 months of listening" — the unit a backup is actually measured in. */
-internal fun Context.countOfMonths(months: Int): String = if (months == 0) {
-    getString(R.string.no_listening_history)
-} else {
-    resources.getQuantityString(R.plurals.listening_month_count, months, months)
-}
-
 @Composable
 private fun AudioQuality.localizedLabel(): String = stringResource(
     when (this) {
