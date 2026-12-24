@@ -20,6 +20,11 @@ interface Preferences {
     fun getStringSet(key: String, defValues: Set<String>?): Set<String>?
     fun contains(key: String): Boolean
     fun edit(): Editor
+
+    /** Every key in the file with its stored value — export and import read
+     *  the file wholesale rather than key by key, the way
+     *  `SharedPreferences.getAll()` did. */
+    val all: Map<String, Any?>
 }
 
 interface Editor {

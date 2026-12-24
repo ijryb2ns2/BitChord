@@ -49,6 +49,9 @@ internal class SharedPreferencesPreferences(
 
     override fun contains(key: String): Boolean = delegate.contains(key)
 
+    override val all: Map<String, Any?>
+        get() = delegate.all
+
     override fun edit(): Editor = SharedPreferencesEditor(delegate.edit())
 
     private class SharedPreferencesEditor(

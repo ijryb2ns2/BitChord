@@ -39,6 +39,10 @@ internal class UserDefaultsPreferences(
 
     override fun contains(key: String): Boolean = defaults.objectForKey(key) != null
 
+    @Suppress("UNCHECKED_CAST")
+    override val all: Map<String, Any?>
+        get() = defaults.persistentDomainForName(suiteName) as? Map<String, Any?> ?: emptyMap()
+
     override fun edit(): Editor = UserDefaultsEditor(defaults, suiteName)
 
     private class UserDefaultsEditor(
