@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.settings.LibrarySort
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -40,7 +41,26 @@ interface AppUiHost {
      * [artistName], for Home's Top Picks. Null as for [releaseMotion].
      */
     suspend fun artistMotion(browseId: String, artistName: String): CanvasArtwork? = null
+
+    /**
+     * What the top bar's download ring reports: absent while nothing is
+     * downloading, then the batch's progress and how it ended. The phone
+     * answers from its download session; a platform with no downloads keeps
+     * the standing answer, which is the honest one.
+     */
+    val downloadButton: StateFlow<DownloadButtonView> get() = NotDownloading
 }
+
+/** The top bar download ring's flattened state — see [AppUiHost.downloadButton]. */
+data class DownloadButtonView(
+    val visible: Boolean = false,
+    val busy: Boolean = false,
+    val fraction: Float = 0f,
+    val failed: Int = 0,
+)
+
+/** The standing answer: no batch, so no ring. */
+private val NotDownloading = MutableStateFlow(DownloadButtonView())
 
 object AppUi {
     @Volatile

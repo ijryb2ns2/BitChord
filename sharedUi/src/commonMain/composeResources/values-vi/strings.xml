@@ -679,4 +679,11 @@
 <string name="drive_frequency_monthly">Hằng tháng</string>
 <string name="drive_frequency_weekly">Hằng tuần</string>
 <string name="drive_sign_in_again">Đăng nhập</string>
+<string name="back">Quay lại</string>
+<string name="downloads_finished">Tải xuống · hoàn tất</string>
+<string name="downloads_progress">Tải xuống · %1$d%%</string>
+<string name="switch_account">Chuyển đổi tài khoản</string>
+<plurals name="downloads_failed_count">
+        <item quantity="other">Tải xuống · %1$d bài thất bại</item>
+    </plurals>
 </resources>

@@ -61,7 +61,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +70,10 @@ import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import com.music.bitchord.R
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.back
+import com.music.bitchord.sharedui.resources.switch_account
+import org.jetbrains.compose.resources.composeStringResource
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.theme.stableStatusBarInsets
@@ -306,7 +308,7 @@ fun FrostedTopBar(
                     ) {
                         Icon(
                             SfIcons.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
+                            contentDescription = composeStringResource(Res.string.back),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -370,7 +372,7 @@ private fun ArtworkPageBackButton(
     ) {
         Icon(
             SfIcons.ArrowBack,
-            contentDescription = stringResource(R.string.back),
+            contentDescription = composeStringResource(Res.string.back),
             tint = contentColor,
         )
     }
@@ -557,7 +559,7 @@ fun TopBarAccountButton(
         if (photo != null) {
             AsyncImage(
                 model = photo,
-                contentDescription = stringResource(R.string.switch_account),
+                contentDescription = composeStringResource(Res.string.switch_account),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(AVATAR_SIZE)
@@ -575,7 +577,7 @@ fun TopBarAccountButton(
             ) {
                 Icon(
                     Icons.Rounded.Person,
-                    contentDescription = stringResource(R.string.switch_account),
+                    contentDescription = composeStringResource(Res.string.switch_account),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )

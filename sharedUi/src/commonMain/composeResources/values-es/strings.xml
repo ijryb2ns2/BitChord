@@ -686,4 +686,12 @@
 <string name="drive_frequency_monthly">Mensual</string>
 <string name="drive_frequency_weekly">Semanal</string>
 <string name="drive_sign_in_again">Iniciar sesión</string>
+<string name="back">Volver</string>
+<string name="downloads_finished">Descargas · finalizadas</string>
+<string name="downloads_progress">Descargas · %1$d%%</string>
+<string name="switch_account">Cambiar cuenta</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">Descargas · %1$d fallida</item>
+        <item quantity="other">Descargas · %1$d fallidas</item>
+    </plurals>
 </resources>

@@ -679,4 +679,11 @@
 <string name="drive_frequency_monthly">Bulanan</string>
 <string name="drive_frequency_weekly">Mingguan</string>
 <string name="drive_sign_in_again">Masuk</string>
+<string name="back">Kembali</string>
+<string name="downloads_finished">Unduhan · selesai</string>
+<string name="downloads_progress">Unduhan · %1$d%%</string>
+<string name="switch_account">Ganti akun</string>
+<plurals name="downloads_failed_count">
+        <item quantity="other">Unduhan · %1$d gagal</item>
+    </plurals>
 </resources>

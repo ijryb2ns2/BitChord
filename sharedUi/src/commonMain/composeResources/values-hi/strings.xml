@@ -686,4 +686,12 @@
 <string name="drive_frequency_monthly">मासिक</string>
 <string name="drive_frequency_weekly">साप्ताहिक</string>
 <string name="drive_sign_in_again">साइन इन करें</string>
+<string name="back">वापस</string>
+<string name="downloads_finished">डाउनलोड · पूरे हुए</string>
+<string name="downloads_progress">डाउनलोड · %1$d%%</string>
+<string name="switch_account">खाता बदलें</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">डाउनलोड · %1$d विफल</item>
+        <item quantity="other">डाउनलोड · %1$d विफल</item>
+    </plurals>
 </resources>

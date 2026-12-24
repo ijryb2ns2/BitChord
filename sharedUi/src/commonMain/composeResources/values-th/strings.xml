@@ -679,4 +679,11 @@
 <string name="drive_frequency_monthly">ทุกเดือน</string>
 <string name="drive_frequency_weekly">ทุกสัปดาห์</string>
 <string name="drive_sign_in_again">ลงชื่อเข้าใช้</string>
+<string name="back">กลับ</string>
+<string name="downloads_finished">การดาวน์โหลด · เสร็จสิ้น</string>
+<string name="downloads_progress">การดาวน์โหลด · %1$d%%</string>
+<string name="switch_account">สลับบัญชี</string>
+<plurals name="downloads_failed_count">
+        <item quantity="other">การดาวน์โหลด · ล้มเหลว %1$d รายการ</item>
+    </plurals>
 </resources>

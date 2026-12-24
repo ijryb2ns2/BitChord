@@ -804,4 +804,12 @@
 <string name="drive_frequency_monthly">Monthly</string>
 <string name="drive_frequency_weekly">Weekly</string>
 <string name="drive_sign_in_again">Sign in</string>
+<string name="back">Back</string>
+<string name="downloads_finished">Downloads · finished</string>
+<string name="downloads_progress">Downloads · %1$d%%</string>
+<string name="switch_account">Switch account</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">Downloads · %1$d failed</item>
+        <item quantity="other">Downloads · %1$d failed</item>
+    </plurals>
 </resources>

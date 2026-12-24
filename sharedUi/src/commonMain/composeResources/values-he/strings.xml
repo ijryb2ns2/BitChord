@@ -686,4 +686,12 @@
 <string name="drive_frequency_monthly">חודשי</string>
 <string name="drive_frequency_weekly">שבועי</string>
 <string name="drive_sign_in_again">התחברות</string>
+<string name="back">חזרה</string>
+<string name="downloads_finished">הורדות · הסתיימו</string>
+<string name="downloads_progress">הורדות · %1$d%%</string>
+<string name="switch_account">החלף חשבון</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">הורדות · %1$d נכשלה</item>
+        <item quantity="other">הורדות · %1$d נכשלו</item>
+    </plurals>
 </resources>

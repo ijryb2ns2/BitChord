@@ -9,13 +9,39 @@ import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.download.DownloadSession
+import kotlinx.coroutines.flow.StateFlow
 import com.music.bitchord.download.Downloads
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** The shared pages' settings and downloads, answered from the phone's own stores. */
 object AndroidAppUiHost : AppUiHost {
     override val swipeToPlayNext = AppSettings.swipeToPlayNext
     override val pinnedPlaylists = AppSettings.pinnedPlaylists
     override val librarySort = AppSettings.librarySort
+
+    override val downloadButton: StateFlow<DownloadButtonView> =
+        DownloadSession.state
+            .map { s ->
+                DownloadButtonView(
+                    visible = s.visible,
+                    busy = s.busy,
+                    fraction = s.fraction,
+                    failed = s.failed,
+                )
+            }
+            .distinctUntilChanged()
+            .stateIn(
+                CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                SharingStarted.Eagerly,
+                DownloadButtonView(),
+            )
 
     @Composable
     override fun downloadedIds(): Set<String> {

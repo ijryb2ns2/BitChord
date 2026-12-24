@@ -779,4 +779,12 @@
 <string name="drive_frequency_monthly">ماهانه</string>
 <string name="drive_frequency_weekly">هفتگی</string>
 <string name="drive_sign_in_again">ورود</string>
+<string name="back">بازگشت</string>
+<string name="downloads_finished">دانلودها · پایان یافت</string>
+<string name="downloads_progress">دانلودها · %1$d%%</string>
+<string name="switch_account">تعویض حساب</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">دانلودها · %1$d مورد ناموفق</item>
+        <item quantity="other">دانلودها · %1$d مورد ناموفق</item>
+    </plurals>
 </resources>

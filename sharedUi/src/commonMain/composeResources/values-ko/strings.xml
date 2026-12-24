@@ -780,4 +780,12 @@
 <string name="drive_frequency_monthly">매월</string>
 <string name="drive_frequency_weekly">매주</string>
 <string name="drive_sign_in_again">로그인</string>
+<string name="back">뒤로</string>
+<string name="downloads_finished">다운로드 · 완료</string>
+<string name="downloads_progress">다운로드 · %1$d%%</string>
+<string name="switch_account">계정 전환</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">다운로드 · %1$d개 실패</item>
+        <item quantity="other">다운로드 · %1$d개 실패</item>
+    </plurals>
 </resources>

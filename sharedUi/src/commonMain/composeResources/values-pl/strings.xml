@@ -694,4 +694,14 @@
 <string name="drive_frequency_monthly">Co miesiąc</string>
 <string name="drive_frequency_weekly">Co tydzień</string>
 <string name="drive_sign_in_again">Zaloguj się</string>
+<string name="back">Cofnij</string>
+<string name="downloads_finished">Pobieranie · zakończone</string>
+<string name="downloads_progress">Pobieranie · %1$d%%</string>
+<string name="switch_account">Zmień konto</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">Pobrania · %1$d zakończone niepowodzeniem</item>
+        <item quantity="few">Pobrania · %1$d zakończone niepowodzeniem</item>
+        <item quantity="many">Pobrania · %1$d zakończonych niepowodzeniem</item>
+        <item quantity="other">Pobrania · %1$d zakończonych niepowodzeniem</item>
+    </plurals>
 </resources>

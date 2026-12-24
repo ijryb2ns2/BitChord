@@ -679,4 +679,11 @@
 <string name="drive_frequency_monthly">毎月</string>
 <string name="drive_frequency_weekly">毎週</string>
 <string name="drive_sign_in_again">ログイン</string>
+<string name="back">戻る</string>
+<string name="downloads_finished">ダウンロード · 完了</string>
+<string name="downloads_progress">ダウンロード · %1$d%%</string>
+<string name="switch_account">アカウントを切り替える</string>
+<plurals name="downloads_failed_count">
+        <item quantity="other">ダウンロード · %1$d件失敗</item>
+    </plurals>
 </resources>

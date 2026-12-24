@@ -696,4 +696,13 @@
 <string name="drive_frequency_monthly">Ежемесячно</string>
 <string name="drive_frequency_weekly">Еженедельно</string>
 <string name="drive_sign_in_again">Войти</string>
+<string name="back">Назад</string>
+<string name="downloads_finished">Загрузки · завершено</string>
+<string name="downloads_progress">Загрузки · %1$d%%</string>
+<string name="switch_account">Сменить аккаунт</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">Загрузки · %1$d файл не загружен</item>
+        <item quantity="few">Загрузки · %1$d файла не загружены</item>
+        <item quantity="many">Загрузки · %1$d файлов не загружено</item>
+    </plurals>
 </resources>

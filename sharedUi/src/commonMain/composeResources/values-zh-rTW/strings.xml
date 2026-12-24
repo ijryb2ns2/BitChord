@@ -680,4 +680,11 @@
 <string name="drive_frequency_monthly">每月</string>
 <string name="drive_frequency_weekly">每週</string>
 <string name="drive_sign_in_again">登入</string>
+<string name="back">返回</string>
+<string name="downloads_finished">下載 · 已完成</string>
+<string name="downloads_progress">下載 · %1$d%%</string>
+<string name="switch_account">切換賬號</string>
+<plurals name="downloads_failed_count">
+        <item quantity="other">下載 · %1$d 個失敗</item>
+    </plurals>
 </resources>

@@ -686,4 +686,12 @@
 <string name="drive_frequency_monthly">Aylık</string>
 <string name="drive_frequency_weekly">Haftalık</string>
 <string name="drive_sign_in_again">Oturum aç</string>
+<string name="back">Geri</string>
+<string name="downloads_finished">İndirmeler · tamamlandı</string>
+<string name="downloads_progress">İndirmeler · %1$d%%</string>
+<string name="switch_account">Hesap değiştir</string>
+<plurals name="downloads_failed_count">
+        <item quantity="one">İndirmeler · %1$d başarısız</item>
+        <item quantity="other">İndirmeler · %1$d başarısız</item>
+    </plurals>
 </resources>
