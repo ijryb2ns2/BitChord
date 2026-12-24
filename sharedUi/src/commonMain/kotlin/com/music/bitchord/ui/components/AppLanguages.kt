@@ -49,7 +49,7 @@ val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("fa", Res.string.persian),
 )
 
-fun languageDisplayNameRes(languageTag: String): Int {
+fun languageDisplayNameRes(languageTag: String): StringResource {
     val norm = com.music.bitchord.data.LocaleTags.normalizeAppTag(languageTag)
     return SUPPORTED_LANGUAGES.firstOrNull {
         com.music.bitchord.data.LocaleTags.normalizeAppTag(it.tag) == norm

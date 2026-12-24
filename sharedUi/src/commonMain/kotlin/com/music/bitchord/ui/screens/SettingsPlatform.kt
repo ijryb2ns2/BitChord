@@ -5,6 +5,7 @@ import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.listening_month_count
 import com.music.bitchord.sharedui.resources.no_listening_history
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.getPluralString
 
 /**
  * The platform surface the settings screen needs beyond AppSettings: toasts,
@@ -83,5 +84,5 @@ suspend fun countOfMonths(months: Int): String =
     if (months == 0) {
         getString(Res.string.no_listening_history)
     } else {
-        getString(Res.plurals.listening_month_count, months, months)
+        getPluralString(Res.plurals.listening_month_count, months, months)
     }
