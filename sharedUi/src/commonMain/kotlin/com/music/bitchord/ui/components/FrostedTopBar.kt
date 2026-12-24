@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.back
 import com.music.bitchord.sharedui.resources.switch_account
-import org.jetbrains.compose.resources.composeStringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.theme.stableStatusBarInsets

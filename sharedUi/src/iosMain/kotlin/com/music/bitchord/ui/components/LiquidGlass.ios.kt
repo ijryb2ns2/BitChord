@@ -3,7 +3,7 @@ package com.music.bitchord.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerBasedShape
 
 /** No backdrop pipeline off Android: the receiver is the whole answer. */
 @Composable

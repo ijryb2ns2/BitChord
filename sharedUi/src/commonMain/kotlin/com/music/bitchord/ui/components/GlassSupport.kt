@@ -6,7 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.screens.settingsSdkInt
 

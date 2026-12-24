@@ -33,7 +33,7 @@ import com.music.bitchord.sharedui.resources.downloads_failed_count
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
-import org.jetbrains.compose.resources.composeStringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import org.jetbrains.compose.resources.pluralStringResource
 
 /**

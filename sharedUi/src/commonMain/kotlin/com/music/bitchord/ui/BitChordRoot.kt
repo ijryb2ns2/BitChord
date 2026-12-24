@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import org.jetbrains.compose.resources.composeStringResource
+import org.jetbrains.compose.resources.stringResource as composeStringResource
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.sharedui.resources.Res
