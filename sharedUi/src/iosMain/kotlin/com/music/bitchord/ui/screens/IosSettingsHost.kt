@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.Image
@@ -142,9 +144,11 @@ internal object IosSettingsHost : SettingsHost {
     }
 
     override fun clearImageCache() {
-        val loader = coil3.SingletonImageLoader.get()
+        // Coil 3.1's get() takes the platform context explicitly; on iOS it
+        // is the singleton INSTANCE. Mirrors AndroidSettingsHost exactly.
+        val loader = coil3.SingletonImageLoader.get(coil3.PlatformContext.INSTANCE)
         loader.memoryCache?.clear()
-        scope.launch { runCatching { loader.diskCache?.clear() } }
+        loader.diskCache?.clear()
     }
 
     // — Backup: the same schema Android writes, round-tripped here. —
@@ -283,7 +287,9 @@ internal object IosSettingsHost : SettingsHost {
                 // Positional: K/N's selector-derived labels are not worth
                 // guessing at when the C signature is fixed.
                 NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
-                val nsData = NSData(bytes = bytes.refTo(0), length = bytes.size.toULong())
+                val nsData = bytes.usePinned { pinned ->
+                    NSData.dataWithBytes(pinned.addressOf(0), bytes.size.toULong())
+                }
                 val ok = nsData.writeToFile(pathFor(model), true)
                 if (!ok) error("couldn't write model to disk")
                 cont.resume(Unit)
@@ -372,6 +378,3 @@ private fun NSData.toByteArray(): ByteArray =
         usePinned { pinned -> memcpy(pinned.addressOf(0), bytes, length) }
     }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun ByteArray.refTo(index: Int): kotlinx.cinterop.CValuesRef<kotlinx.cinterop.ByteVar> =
-    kotlinx.cinterop.refTo(this, index)
