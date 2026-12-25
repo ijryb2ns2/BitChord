@@ -11,6 +11,6 @@ import android.webkit.WebChromeClient
  * reach that. Every WebView the app opens uses this or a subclass: what a page
  * logs is either recorded where Copy Log reads it, or nowhere.
  */
-internal open class QuietWebChromeClient : WebChromeClient() {
+open class QuietWebChromeClient : WebChromeClient() {
     override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = true
 }
