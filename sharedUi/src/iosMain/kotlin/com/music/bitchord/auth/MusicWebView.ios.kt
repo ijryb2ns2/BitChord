@@ -52,6 +52,20 @@ actual fun MusicWebView(
     val currentOnUnavailable by rememberUpdatedState(onCaptureUnavailable)
     val currentOnCaptured by rememberUpdatedState(onCaptured)
     val webViewRef = remember { arrayOfNulls<WKWebView>(1) }
+    // WKWebView keeps navigationDelegate weakly: an anonymous delegate built
+    // inside the factory is released the moment the factory returns, so
+    // didFinishNavigation never arrives, pageReady stays false, and the
+    // "Use this profile" button never appears. The composition holds it.
+    val delegate = remember {
+        object : NSObject(), WKNavigationDelegateProtocol {
+            override fun webView(
+                webView: WKWebView,
+                didFinishNavigation: WKNavigation?,
+            ) {
+                currentOnPageReady(isMusicOrigin(webView.URL?.absoluteString))
+            }
+        }
+    }
 
     LaunchedEffect(captureRequest) {
         if (captureRequest == 0) return@LaunchedEffect
@@ -70,14 +84,7 @@ actual fun MusicWebView(
                 // sign-in form. Presenting mobile Safari's exact shape shows
                 // the same page Android's WebView gets.
                 customUserAgent = safariUserAgent()
-                navigationDelegate = object : NSObject(), WKNavigationDelegateProtocol {
-                    override fun webView(
-                        webView: WKWebView,
-                        didFinishNavigation: WKNavigation?,
-                    ) {
-                        currentOnPageReady(isMusicOrigin(webView.URL?.absoluteString))
-                    }
-                }
+                navigationDelegate = delegate
                 val jar = configuration.websiteDataStore.httpCookieStore
                 if (mode == WebSessionMode.SIGN_IN) {
                     // Forget the Google login this browser holds without
