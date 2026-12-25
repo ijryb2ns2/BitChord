@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSDate
 import platform.Foundation.NSHTTPCookie
@@ -25,8 +26,8 @@ import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
+import platform.WebKit.WKWebsiteDataTypeDiskCache
 import platform.WebKit.WKWebsiteDataStore
-import platform.WebKit.WKWebsiteDataStoreDiskCache
 
 /**
  * The iOS browser behind the common screen: a [WKWebView] whose cookie jar is
@@ -59,8 +60,8 @@ actual fun MusicWebView(
     }
 
     UIKitView(
-        factory = { _ ->
-            WKWebView(frame = CGRectZero, configuration = WKWebViewConfiguration()).apply {
+        factory = {
+            WKWebView(frame = CGRectZero.readValue(), configuration = WKWebViewConfiguration()).apply {
                 webViewRef[0] = this
                 navigationDelegate = object : NSObject(), WKNavigationDelegateProtocol {
                     override fun webView(
@@ -103,8 +104,8 @@ private fun loadUrl(view: WKWebView, url: String) {
  */
 @OptIn(ExperimentalForeignApi::class)
 internal fun clearGoogleCookies(jar: WKHTTPCookieStore, done: () -> Unit) {
-    jar.getAllCookies { cookies ->
-        val google = cookies.filterIsInstance<NSHTTPCookie>().filter { cookie ->
+    jar.getAllCookies { raw ->
+        val google = (raw ?: emptyList<Any?>()).filterIsInstance<NSHTTPCookie>().filter { cookie ->
             val domain = cookie.domain.removePrefix(".")
             domain == "google.com" || domain.endsWith(".google.com") ||
                 domain == "youtube.com" || domain.endsWith(".youtube.com")
@@ -127,7 +128,7 @@ internal fun clearGoogleCookies(jar: WKHTTPCookieStore, done: () -> Unit) {
 @OptIn(ExperimentalForeignApi::class)
 private fun clearHttpCache(view: WKWebView, done: () -> Unit) {
     view.configuration.websiteDataStore.removeDataOfTypes(
-        setOf(WKWebsiteDataStoreDiskCache),
+        setOf(WKWebsiteDataTypeDiskCache),
         modifiedSince = NSDate.distantPast(),
         completionHandler = { done() },
     )
