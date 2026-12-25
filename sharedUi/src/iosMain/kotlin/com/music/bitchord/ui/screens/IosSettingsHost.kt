@@ -23,6 +23,7 @@ import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
 import com.music.bitchord.playback.smart.AutomixModelState
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.app_icon_default
+import com.music.bitchord.sharedui.resources.ic_logo
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -41,6 +42,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSMutableData
+import platform.Foundation.appendBytes
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
@@ -51,6 +53,7 @@ import platform.Foundation.dataTaskWithURL
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
+import platform.UIKit.popoverPresentationController
 import platform.posix.memcpy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
