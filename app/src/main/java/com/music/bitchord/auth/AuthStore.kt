@@ -262,8 +262,6 @@ class AuthStore(context: Context) {
          * reads degraded quietly and history was never written at all.
          */
         fun hasApiSid(cookieHeader: String): Boolean = cookieHasApiSid(cookieHeader)
-            }
-
 
         private const val KEY_COOKIE = "cookie"
         private const val KEY_SESSIONS = "google_account_sessions_v2"
