@@ -2,6 +2,8 @@ package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.ComposeUIViewController
+import com.music.bitchord.auth.AuthUi
+import com.music.bitchord.auth.IosAuthUiHost
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.ui.player.IosPlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
@@ -26,6 +28,7 @@ internal object IosAppUiHost : AppUiHost {
 /** The window's root: install the platform hosts once, then the shared root. */
 fun MainViewController(): UIViewController {
     AppUi.install(IosAppUiHost)
+    AuthUi.install(IosAuthUiHost)
     PlayerPlatform.install(IosPlayerHost)
     return ComposeUIViewController { BitChordRoot() }
 }

@@ -261,15 +261,9 @@ class AuthStore(context: Context) {
          * every request unsigned, which Google answers as a stranger. Library
          * reads degraded quietly and history was never written at all.
          */
-        fun hasApiSid(cookieHeader: String): Boolean =
-            cookieHeader.split(';').any { entry ->
-                val name = entry.substringBefore('=').trim()
-                val value = entry.substringAfter('=', "").trim()
-                name in API_SID_NAMES && value.isNotEmpty()
+        fun hasApiSid(cookieHeader: String): Boolean = cookieHasApiSid(cookieHeader)
             }
 
-        private val API_SID_NAMES =
-            setOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
 
         private const val KEY_COOKIE = "cookie"
         private const val KEY_SESSIONS = "google_account_sessions_v2"

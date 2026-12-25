@@ -15,19 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.data.DebugLog as Log
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import com.music.bitchord.data.web.QuietWebChromeClient
-
-private const val MUSIC_ORIGIN = "https://music.youtube.com"
-
-private const val LOGIN_URL =
-    "https://accounts.google.com/ServiceLogin" +
-        "?ltmpl=music&service=youtube&prompt=select_account" +
-    "&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 
 private const val TAG = "BitChord"
 
@@ -127,7 +115,7 @@ fun YtMusicLoginScreen(
  * @return whether there was one to take. False means the cookie jar has no
  *   signing secret in it yet — the page is mid-login, or is not a YouTube page
  *   at all — and the caller should leave the screen open rather than saving
- *   something that cannot sign a request. See [AuthStore.hasApiSid].
+ *   something that cannot sign a request. See [cookieHasApiSid].
  */
 private fun captureFrom(
     view: WebView,
@@ -135,7 +123,7 @@ private fun captureFrom(
     onUnavailable: () -> Unit,
 ) {
     val cookies = CookieManager.getInstance().getCookie(MUSIC_ORIGIN)
-    if (cookies == null || !AuthStore.hasApiSid(cookies)) {
+    if (cookies == null || !cookieHasApiSid(cookies)) {
         onUnavailable()
         return
     }
@@ -145,67 +133,12 @@ private fun captureFrom(
     CookieManager.getInstance().flush()
 
     view.evaluateJavascript(YTCFG_PROBE) { raw ->
-        val config = raw.parseConfig()
-        val loggedIn = config?.get("loggedIn").let {
-            it is JsonPrimitive && it.content == "true"
-        }
-        if (config == null || !loggedIn) {
+        val captured = buildCapturedSession(cookies, raw)
+        if (captured == null) {
             Log.w(TAG, "confirmation requested before the page exposed a signed-in identity")
             onUnavailable()
             return@evaluateJavascript
         }
-        val pageId = config.string("pageId")
-        onCaptured(
-            CapturedSession(
-                cookie = cookies,
-                // A delegated identity is the most specific answer the live
-                // page can give. Otherwise normalise its DATASYNC_ID.
-                dataSyncId = pageId ?: normalizeDataSyncId(config.string("dataSyncId")),
-                pageId = pageId,
-                authUser = config.string("authUser"),
-                visitorData = config.string("visitorData"),
-                clientVersion = config.string("clientVersion"),
-                loggedIn = true,
-            ),
-        )
+        onCaptured(captured)
     }
 }
-
-/**
- * The identity of the page as the page itself has it.
- *
- * Returns an object rather than a string so the WebView serialises it — a
- * probe that stringified its own result would come back double-encoded. A page
- * without `ytcfg` (an error page, a redirect that hasn't landed) returns null,
- * which is a fine answer and not an error.
- */
-private const val YTCFG_PROBE = """
-(function () {
-  try {
-    if (!window.ytcfg || !window.ytcfg.get) return null;
-    var get = function (key) {
-      var value = window.ytcfg.get(key);
-      return (value === undefined || value === null || value === '') ? null : String(value);
-    };
-    return {
-      loggedIn: String(!!window.ytcfg.get('LOGGED_IN')),
-      pageId: get('DELEGATED_SESSION_ID'),
-      dataSyncId: get('DATASYNC_ID'),
-      authUser: get('SESSION_INDEX'),
-      visitorData: get('VISITOR_DATA'),
-      clientVersion: get('INNERTUBE_CLIENT_VERSION')
-    };
-  } catch (e) {
-    return null;
-  }
-})()
-"""
-
-private val json = Json { ignoreUnknownKeys = true }
-
-/** The probe's result, or null for anything that isn't the object it promises. */
-private fun String?.parseConfig(): JsonObject? =
-    this?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
-
-private fun JsonObject.string(key: String): String? =
-    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }

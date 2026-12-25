@@ -44,6 +44,9 @@ import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.auth.CapturedSession
+import com.music.bitchord.auth.SessionStore
+import com.music.bitchord.auth.VerifyOutcome
+import com.music.bitchord.auth.verifyCapturedSession
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.BrowserSession
 import com.music.bitchord.data.model.Account
@@ -3703,97 +3706,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val oldAccountId = _activeAccountId.value
         val oldProfileId = _activeProfileId.value
         viewModelScope.launch {
-            // Validate the exact cookie/profile pair before writing any of it.
-            // The old implementation persisted first and unconditionally set
-            // signedIn=true; a half-finished channel chooser therefore became
-            // a durable broken "Personal" account.
-            Innertube.cookie = session.cookie
-            Innertube.adoptSessionScope(
-                pageId = session.pageId,
-                dataSyncId = session.dataSyncId,
-                authUser = session.authUser,
-                visitorData = session.visitorData,
-                clientVersion = session.clientVersion,
-                loggedIn = true,
-            )
-            Innertube.selectChannel(session.pageId, session.dataSyncId, session.authUser)
-
-            val account = withTimeoutOrNull(20_000L) {
-                var result = YtMusicRepository.account()
-                if (result.isFailure) {
-                    delay(750L)
-                    result = YtMusicRepository.account()
+            // Validate the exact cookie/profile pair before writing any of it
+            // — see verifyCapturedSession, which the iOS root runs through
+            // this same function's shared core. Only the phone's post-success
+            // steps (listener cache, resolvers, reloads) live here.
+            when (val outcome = verifyCapturedSession(session, mode, sessionStore)) {
+                is VerifyOutcome.Rejected -> {
+                    restoreActiveSession(oldAccountId, oldProfileId)
+                    onComplete(false)
                 }
-                result.getOrNull()
-            }
-            if (account == null) {
-                restoreActiveSession(oldAccountId, oldProfileId)
-                onComplete(false)
-                return@launch
-            }
+                is VerifyOutcome.Accepted -> {
+                    val account = outcome.account
+                    val wasSignedIn = _signedIn.value
+                    if (wasSignedIn) cacheCurrentListener()
+                    _googleAccounts.value = authStore.sessions
+                    _activeAccountId.value = outcome.accountId
+                    _activeProfileId.value = outcome.profile.profileId
+                    _selectedChannelKey.value = outcome.profile.profileId
+                    _selectedChannelName.value = account.name
+                    _account.value = account
+                    _channels.value = emptyList()
+                    _signedIn.value = true
 
-            // A channel switch is another identity under the same Google
-            // login, never a new Google account. For a fresh sign-in, matching
-            // a non-empty email upgrades the existing entry instead of adding
-            // a duplicate after cookies rotate.
-            val accountId = when (mode) {
-                WebSessionMode.SWITCH_CHANNEL -> oldAccountId
-                WebSessionMode.SIGN_IN -> authStore.sessions.firstOrNull {
-                    account.email.isNotBlank() && it.email.equals(account.email, ignoreCase = true)
-                }?.accountId ?: sessionId(session.cookie, null)
+                    // Every resolver verdict and personalised page belongs to
+                    // the identity that was active before validation succeeded.
+                    StreamResolver.onSessionChanged()
+                    if (wasSignedIn) clearListenerState()
+                    reloadForAccount()
+                    loadChannels(force = true)
+                    onComplete(true)
+                }
             }
-            if (accountId == null) {
-                restoreActiveSession(oldAccountId, oldProfileId)
-                onComplete(false)
-                return@launch
-            }
-            val previous = authStore.sessions.firstOrNull { it.accountId == accountId }
-            val selectedProfileId = profileId(session.pageId, session.dataSyncId, account.name)
-            val profile = YouTubeProfile(
-                profileId = selectedProfileId,
-                name = account.name,
-                handle = account.email,
-                avatar = account.thumbnailUrl,
-                pageId = session.pageId,
-                dataSyncId = session.dataSyncId,
-                authUser = session.authUser,
-                isBrandAccount = session.pageId != null,
-            )
-            val hasRealIdentity = profile.pageId != null || profile.dataSyncId != null
-            val profiles = previous?.profiles.orEmpty().filterNot { known ->
-                known.profileId == profile.profileId ||
-                    (hasRealIdentity && known.profileId.startsWith("profile:"))
-            } + profile
-            val stored = GoogleAccountSession(
-                accountId = accountId,
-                cookie = session.cookie,
-                name = account.name,
-                email = account.email,
-                profiles = profiles,
-                activeProfileId = profile.profileId,
-            )
-
-            val wasSignedIn = _signedIn.value
-            if (wasSignedIn) cacheCurrentListener()
-            authStore.upsertSession(stored)
-            authStore.cookie = session.cookie // legacy compatibility only
-            _googleAccounts.value = authStore.sessions
-            _activeAccountId.value = accountId
-            _activeProfileId.value = profile.profileId
-            _selectedChannelKey.value = profile.profileId
-            _selectedChannelName.value = account.name
-            _account.value = account
-            _channels.value = emptyList()
-            _signedIn.value = true
-
-            // Every resolver verdict and personalised page belongs to the
-            // identity that was active before validation succeeded.
-            StreamResolver.onSessionChanged()
-            if (wasSignedIn) clearListenerState()
-            reloadForAccount()
-            loadChannels(force = true)
-            onComplete(true)
         }
+    }
+
+    /** The shared verifier's view of this phone's encrypted registry. */
+    private val sessionStore: SessionStore = object : SessionStore {
+        override val sessions: List<GoogleAccountSession> get() = authStore.sessions
+        override var cookie: String?
+            get() = authStore.cookie
+            set(value) { authStore.cookie = value }
+        override val activeAccountId: String? get() = _activeAccountId.value
+        override val activeProfileId: String? get() = _activeProfileId.value
+        override fun upsertSession(session: GoogleAccountSession) { authStore.upsertSession(session) }
+        override val isSignedIn: Boolean get() = authStore.isSignedIn
     }
 
     /** Put request signing back exactly as it was after a rejected candidate. */

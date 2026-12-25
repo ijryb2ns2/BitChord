@@ -13,6 +13,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -20,7 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource as composeStringResource
+import com.music.bitchord.auth.AuthUi
+import com.music.bitchord.auth.WebSessionMode
+import com.music.bitchord.auth.WebSessionScreen
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.sharedui.resources.Res
@@ -93,6 +98,13 @@ fun BitChordRoot() {
             AppNavigator(detailDepth = { 0 }, popDetail = { false }, clearDetails = { })
         }
         val entry = navigator.visibleEntry()
+
+        // The in-app browser, up over everything — Android's `webSession`
+        // state in its own root. Signed-in and account answer from the auth
+        // host: the standing host is signed out until a capture persists.
+        var webSession by remember { mutableStateOf<WebSessionMode?>(null) }
+        val signedIn by AuthUi.host.signedIn.collectAsStateWithLifecycle()
+        val account by AuthUi.host.account.collectAsStateWithLifecycle()
 
         val tabs = listOf(
             BottomTab(composeStringResource(Res.string.home), BitChordIcons.Home),
@@ -172,11 +184,11 @@ fun BitChordRoot() {
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
                                 state = UiState.Loading,
-                                signedIn = false,
+                                signedIn = signedIn,
                                 listState = mixesList,
                                 onItemClick = {},
                                 onRetry = {},
-                                onSignIn = {},
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = false,
                                 onRefresh = {},
                                 pullState = pull,
@@ -184,7 +196,7 @@ fun BitChordRoot() {
                             )
 
                             TAB_LIBRARY -> LibraryScreen(
-                                signedIn = false,
+                                signedIn = signedIn,
                                 state = UiState.Loading,
                                 listState = libraryList,
                                 onShelfItemClick = {},
@@ -192,7 +204,7 @@ fun BitChordRoot() {
                                 onNewPlaylist = {},
                                 onShowAll = {},
                                 replay = {},
-                                onSignIn = {},
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onRetry = {},
                                 refreshing = false,
                                 onRefresh = {},
@@ -242,13 +254,13 @@ fun BitChordRoot() {
                         entry.route == AppRoute.Settings || entry.route is AppRoute.SettingsSection ->
                             SettingsScreen(
                                 windowWidth = windowWidth,
-                                signedIn = false,
-                                account = null,
-                                // The sign-in flow and the app-side sub-pages
-                                // wire in behind their own waves; the rows are
-                                // the settings parity this root ships with.
-                                onSignIn = {},
-                                onSignOut = {},
+                                signedIn = signedIn,
+                                account = account,
+                                // The app-side sub-pages wire in behind their
+                                // own waves; the rows are the settings parity
+                                // this root ships with.
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onSignOut = { AuthUi.host.signOut() },
                                 onAccountScrobbling = {},
                                 onEqualizer = {},
                                 onOpenReplay = {},
@@ -309,11 +321,11 @@ fun BitChordRoot() {
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
                                 state = UiState.Loading,
-                                signedIn = false,
+                                signedIn = signedIn,
                                 listState = mixesList,
                                 onItemClick = {},
                                 onRetry = {},
-                                onSignIn = {},
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = false,
                                 onRefresh = {},
                                 pullState = pull,
@@ -321,7 +333,7 @@ fun BitChordRoot() {
                             )
 
                             TAB_LIBRARY -> LibraryScreen(
-                                signedIn = false,
+                                signedIn = signedIn,
                                 state = UiState.Loading,
                                 listState = libraryList,
                                 onShelfItemClick = {},
@@ -329,7 +341,7 @@ fun BitChordRoot() {
                                 onNewPlaylist = {},
                                 onShowAll = {},
                                 replay = {},
-                                onSignIn = {},
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onRetry = {},
                                 refreshing = false,
                                 onRefresh = {},
@@ -409,12 +421,26 @@ fun BitChordRoot() {
                         // exists — the person glyph, tapping through to the
                         // Settings where the account lives.
                         TopBarAccountButton(
-                            account = null,
+                            account = account,
                             onClick = { navigator.push(AppRoute.Settings) },
                         )
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
+
+                // The browser page Android raises over its whole root, with
+                // the same landing on acceptance: clear the stack and open
+                // Library, where the signed-in listener's music lives.
+                webSession?.let { mode ->
+                    WebSessionScreen(
+                        mode = mode,
+                        onClosed = { webSession = null },
+                        onSignedIn = {
+                            navigator.clear()
+                            selectedTab = TAB_LIBRARY
+                        },
+                    )
+                }
             }
         }
     }
