@@ -27,6 +27,7 @@ import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataTypeDiskCache
+import platform.UIKit.UIDevice
 import platform.WebKit.WKWebsiteDataStore
 
 /**
@@ -63,6 +64,12 @@ actual fun MusicWebView(
         factory = {
             WKWebView(frame = CGRectZero.readValue(), configuration = WKWebViewConfiguration()).apply {
                 webViewRef[0] = this
+                // Google's ServiceLogin refuses WebKit's raw embedded UA (it
+                // stops at `Mobile/15E148`, with no Safari/Version tokens) and
+                // answers with a "download Chrome" interstitial instead of the
+                // sign-in form. Presenting mobile Safari's exact shape shows
+                // the same page Android's WebView gets.
+                customUserAgent = safariUserAgent()
                 navigationDelegate = object : NSObject(), WKNavigationDelegateProtocol {
                     override fun webView(
                         webView: WKWebView,
@@ -89,6 +96,16 @@ actual fun MusicWebView(
         },
         modifier = modifier.fillMaxSize(),
     )
+}
+
+/** The iPhone Safari UA, with the device's own OS version in both tokens. */
+private fun safariUserAgent(): String {
+    val parts = UIDevice.currentDevice.systemVersion.split(".")
+    val major = parts.getOrElse(0) { "17" }
+    val minor = parts.getOrElse(1) { "0" }
+    return "Mozilla/5.0 (iPhone; CPU iPhone OS ${major}_${minor} like Mac OS X) " +
+        "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/$major.$minor " +
+        "Mobile/15E148 Safari/604.1"
 }
 
 @OptIn(ExperimentalForeignApi::class)
