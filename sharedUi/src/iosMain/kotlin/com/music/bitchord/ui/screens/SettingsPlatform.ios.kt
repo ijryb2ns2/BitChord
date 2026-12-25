@@ -54,10 +54,10 @@ actual fun settingsToast(message: String) {
     // status text (the backup rows never relied on the toast alone).
     NSLog("settings: %@", message)
     val controller = topViewController() ?: return
-    val alert = platform.UIKit.UIAlertController(
+    val alert = platform.UIKit.UIAlertController.alertControllerWithTitle(
         null,
         message,
-        platform.UIKit.UIAlertControllerStyle.Alert,
+        platform.UIKit.UIAlertControllerStyleAlert,
     )
     alert.addAction(
         platform.UIKit.UIAlertAction.actionWithTitle(
