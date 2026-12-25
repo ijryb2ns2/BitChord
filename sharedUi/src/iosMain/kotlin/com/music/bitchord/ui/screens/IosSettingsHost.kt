@@ -308,8 +308,12 @@ internal object IosSettingsHost : SettingsHost {
                 // Positional: K/N's selector-derived labels are not worth
                 // guessing at when the C signature is fixed.
                 NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
-                val nsData = NSMutableData().apply {
-                    bytes.usePinned { pinned -> appendBytes(pinned.addressOf(0), bytes.size.toULong()) }
+                // Not apply{}: inside it, `bytes` would resolve to
+                // NSData.bytes (the receiver's member), shadowing the
+                // downloaded payload.
+                val nsData = NSMutableData()
+                bytes.usePinned { pinned ->
+                    nsData.appendBytes(pinned.addressOf(0), bytes.size.toULong())
                 }
                 val ok = nsData.writeToFile(pathFor(model), true)
                 if (!ok) error("couldn't write model to disk")
