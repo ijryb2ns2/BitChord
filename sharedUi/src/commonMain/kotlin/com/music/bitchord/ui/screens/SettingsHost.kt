@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.concurrent.Volatile
 import org.jetbrains.compose.resources.StringResource
 
 /** What the party rows need to show: badge, subtitle, direct-source gating. */

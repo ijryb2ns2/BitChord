@@ -9,13 +9,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.CoreFoundation.CGRectZero
+import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSDate
-import platform.Foundation.NSObject
+import platform.Foundation.NSHTTPCookie
+import platform.Foundation.NSHTTPCookieDomain
+import platform.Foundation.NSHTTPCookieName
+import platform.Foundation.NSHTTPCookiePath
+import platform.Foundation.NSHTTPCookieValue
+import platform.darwin.NSObject
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.distantPast
-import platform.WebKit.WKHTTPCookie
 import platform.WebKit.WKHTTPCookieStore
 import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -100,7 +104,7 @@ private fun loadUrl(view: WKWebView, url: String) {
 @OptIn(ExperimentalForeignApi::class)
 internal fun clearGoogleCookies(jar: WKHTTPCookieStore, done: () -> Unit) {
     jar.getAllCookies { cookies ->
-        val google = cookies.filterIsInstance<WKHTTPCookie>().filter { cookie ->
+        val google = cookies.filterIsInstance<NSHTTPCookie>().filter { cookie ->
             val domain = cookie.domain.removePrefix(".")
             domain == "google.com" || domain.endsWith(".google.com") ||
                 domain == "youtube.com" || domain.endsWith(".youtube.com")
@@ -144,7 +148,12 @@ private fun installGoogleCookies(jar: WKHTTPCookieStore, cookieHeader: String) {
         if (name.isEmpty() || value.isEmpty()) return@forEach
         val domain = if (name in GOOGLE_NAMES) ".google.com" else ".youtube.com"
         jar.setCookie(
-            WKHTTPCookie(name = name, value = value, domain = domain, path = "/"),
+            NSHTTPCookie.cookieWithProperties(mapOf<Any?, Any?>(
+                        NSHTTPCookieName to name,
+                        NSHTTPCookieValue to value,
+                        NSHTTPCookieDomain to domain,
+                        NSHTTPCookiePath to "/",
+                    )) ?: return@forEach,
         )
     }
 }
@@ -170,7 +179,7 @@ private fun captureFrom(
 ) {
     val jar = view.configuration.websiteDataStore.httpCookieStore
     jar.getAllCookies { all ->
-        val header = all.filterIsInstance<WKHTTPCookie>()
+        val header = all.filterIsInstance<NSHTTPCookie>()
             .filter { cookie ->
                 val domain = cookie.domain.removePrefix(".")
                 domain == "youtube.com" || domain.endsWith(".youtube.com")

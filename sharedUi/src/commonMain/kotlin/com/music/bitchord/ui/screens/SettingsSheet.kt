@@ -2,7 +2,9 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.icons.SfIcons
-import androidx.annotation.StringRes
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.roundToInt
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -73,7 +75,6 @@ import androidx.compose.material.icons.rounded.WebAssetOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.activity.compose.rememberLauncherForActivityResult
 import com.music.bitchord.data.lyrics.translationLanguageName
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -722,7 +723,7 @@ fun SettingsScreen(
                         icon = SfIcons.VolumeUp,
                         title = dacVolumeTitle,
                         subtitle = composeStringResource(Res.string.dac_volume_subtitle),
-                        value = "%.1f dB".format(volume.currentDb),
+                        value = "${oneDecimal(volume.currentDb)} dB",
                         sliderValue = volume.currentDb.toFloat(),
                         onSliderValue = { SettingsPlatform.host.setBitPerfectHardwareVolume(it.toDouble()) },
                         valueRange = volume.minDb.toFloat()..volume.maxDb.toFloat(),
@@ -2607,7 +2608,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectStatus): 
     status.active && status.dacLimited -> composeStringResource(
         Res.string.bit_perfect_status_dac_limited,
         status.deviceName.orEmpty(),
-        "%.1f".format(status.sampleRateHz / 1000.0),
+        oneDecimal(status.sampleRateHz / 1000.0),
         status.outputBits,
     )
     status.active && !status.exact -> composeStringResource(
@@ -2617,7 +2618,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectStatus): 
     status.active -> composeStringResource(
         Res.string.bit_perfect_status_active,
         status.deviceName.orEmpty(),
-        "%.1f".format(status.sampleRateHz / 1000.0),
+        oneDecimal(status.sampleRateHz / 1000.0),
         status.outputBits,
     )
     status.fallbackReason != null -> composeStringResource(
@@ -3373,4 +3374,12 @@ fun <T> ChoiceGroup(
             }
         }
     }
+}
+
+/** One decimal place; common code cannot use JVM String.format. */
+private fun oneDecimal(value: Double): String {
+    val scaled = round(value * 10.0) / 10.0
+    val whole = scaled.toLong()
+    val frac = (abs(scaled - whole) * 10.0).roundToInt() % 10
+    return "$whole.$frac"
 }
