@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.roundToInt
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
@@ -83,14 +86,9 @@ actual fun openSystemAudioEffectPanel(audioSessionId: Int): Boolean {
 actual val settingsSdkInt: Int
     get() = 0
 
-actual fun currentAppLanguageTag(): String {
-    val first = NSUserDefaults.standardUserDefaults.stringArrayForKey("AppleLanguages")
-        ?.firstOrNull() as? String
-    if (first != null) return first
-    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-    return platform.Foundation.NSLocale.currentLocale
-        .objectForKey(platform.Foundation.NSLocaleLanguageCode) as? String ?: "en"
-}
+actual fun currentAppLanguageTag(): String =
+    NSUserDefaults.standardUserDefaults.stringArrayForKey("AppleLanguages")
+        ?.firstOrNull() as? String ?: "en"
 
 actual fun setAppLanguageTag(tag: String?) {
     val defaults = NSUserDefaults.standardUserDefaults
@@ -102,11 +100,18 @@ actual fun setAppLanguageTag(tag: String?) {
     defaults.synchronize()
 }
 
-actual fun formatStorageGb(gb: Float): String =
-    NSString(format = "%.1f GB", gb).toString()
+actual fun formatStorageGb(gb: Float): String = "${oneDecimal(gb.toDouble())} GB"
+
+/** %.1f with Locale.ROOT, hand-rolled: NSString(format:) does not exist in K/N. */
+private fun oneDecimal(value: Double): String {
+    val scaled = round(value * 10.0) / 10.0
+    val whole = scaled.toLong()
+    val frac = (abs(scaled - whole) * 10.0).roundToInt() % 10
+    return "$whole.$frac"
+}
 
 actual fun lowercaseForLabel(text: String): String =
-    (text as NSString).lowercaseStringWithLocale(platform.Foundation.NSLocale.currentLocale)
+    (text as NSString).lowercaseString
 
 actual fun packageVersionName(): String =
     NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "1.0"
