@@ -155,6 +155,7 @@ private fun installGoogleCookies(jar: WKHTTPCookieStore, cookieHeader: String) {
                         NSHTTPCookieDomain to domain,
                         NSHTTPCookiePath to "/",
                     )) ?: return@forEach,
+            completionHandler = {},
         )
     }
 }
@@ -179,8 +180,8 @@ private fun captureFrom(
     onUnavailable: () -> Unit,
 ) {
     val jar = view.configuration.websiteDataStore.httpCookieStore
-    jar.getAllCookies { all ->
-        val header = all.filterIsInstance<NSHTTPCookie>()
+    jar.getAllCookies { raw ->
+        val header = (raw ?: emptyList<Any?>()).filterIsInstance<NSHTTPCookie>()
             .filter { cookie ->
                 val domain = cookie.domain.removePrefix(".")
                 domain == "youtube.com" || domain.endsWith(".youtube.com")

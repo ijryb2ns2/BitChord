@@ -14,12 +14,9 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSLog
 import platform.Foundation.NSString
-import platform.Foundation.NSStringEncodingUTF8
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.appendString
-import platform.Foundation.fileURLWithPath
 import platform.Foundation.stringByAppendingPathComponent
 import platform.Foundation.stringWithFormat
 import platform.Foundation.writeToFile
@@ -36,10 +33,10 @@ import platform.darwin.NSObject
 
 private fun rootViewController(): UIViewController? {
     val application = UIApplication.sharedApplication
-    val scene = application.connectedScenes.allObjects
+    val scene = application.connectedScenes
         .filterIsInstance<UIWindowScene>()
         .firstOrNull { it.activationState == platform.UIKit.UIWindowSceneActivationStateForegroundActive }
-        ?: application.connectedScenes.allObjects.filterIsInstance<UIWindowScene>().firstOrNull()
+        ?: application.connectedScenes.filterIsInstance<UIWindowScene>().firstOrNull()
     val window = scene?.windows?.firstOrNull { it.isKeyWindow }
         ?: application.windows.firstOrNull { it.isKeyWindow }
     return window?.rootViewController
