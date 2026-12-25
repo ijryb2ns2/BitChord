@@ -402,6 +402,6 @@ internal object IosSettingsHost : SettingsHost {
 @OptIn(ExperimentalForeignApi::class)
 private fun NSData.toByteArray(): ByteArray =
     ByteArray(length.toInt()).also { target ->
-        usePinned { pinned -> memcpy(pinned.addressOf(0), bytes, length) }
+        target.usePinned { pinned -> memcpy(pinned.addressOf(0), bytes, length) }
     }
 
