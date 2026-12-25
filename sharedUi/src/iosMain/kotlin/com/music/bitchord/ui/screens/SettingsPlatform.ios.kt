@@ -33,12 +33,9 @@ import platform.darwin.NSObject
 
 private fun rootViewController(): UIViewController? {
     val application = UIApplication.sharedApplication
-    val scene = application.connectedScenes
-        .filterIsInstance<UIWindowScene>()
-        .firstOrNull { it.activationState == platform.UIKit.UIWindowSceneActivationStateForegroundActive }
-        ?: application.connectedScenes.filterIsInstance<UIWindowScene>().firstOrNull()
-    val window = scene?.windows?.firstOrNull { it.isKeyWindow }
-        ?: application.windows.firstOrNull { it.isKeyWindow }
+    val scene = application.connectedScenes.filterIsInstance<UIWindowScene>().firstOrNull()
+    val window = scene?.windows?.filterIsInstance<UIWindow>()?.firstOrNull { it.isKeyWindow() }
+        ?: application.windows.filterIsInstance<UIWindow>().firstOrNull { it.isKeyWindow() }
     return window?.rootViewController
 }
 
@@ -58,9 +55,9 @@ actual fun settingsToast(message: String) {
     NSLog("settings: %@", message)
     val controller = topViewController() ?: return
     val alert = platform.UIKit.UIAlertController(
-        title = null,
-        message = message,
-        preferredStyle = platform.UIKit.UIAlertControllerStyleAlert,
+        null,
+        message,
+        platform.UIKit.UIAlertControllerStyle.Alert,
     )
     alert.addAction(
         platform.UIKit.UIAlertAction.actionWithTitle(
