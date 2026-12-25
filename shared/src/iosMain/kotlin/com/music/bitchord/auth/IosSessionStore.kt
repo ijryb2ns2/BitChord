@@ -24,6 +24,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.create
 import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
@@ -143,7 +144,7 @@ private inline fun <R> NSMutableDictionary.useCF(block: (CFDictionaryRef?) -> R)
 
 /** One generic-password item, readable after the first unlock, never migrated. */
 @OptIn(ExperimentalForeignApi::class)
-private object Keychain {
+private object keychain {
     const val SERVICE = "com.music.bitchord.auth"
 
     fun read(account: String): String? = memScoped {
