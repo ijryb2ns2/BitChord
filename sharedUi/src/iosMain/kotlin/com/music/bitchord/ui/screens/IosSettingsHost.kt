@@ -1,0 +1,377 @@
+package com.music.bitchord.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.sha256
+import com.music.bitchord.data.stats.ListeningStats
+import com.music.bitchord.data.stats.StoredBucket
+import com.music.bitchord.playback.audio.bitperfect.BitPerfectStatus
+import com.music.bitchord.playback.smart.AutomixModelState
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.app_icon_default
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.painterResource
+import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSString
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLSession
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.dataUsingEncoding
+import platform.Foundation.writeToFile
+import platform.UIKit.UIActivityViewController
+import platform.posix.memcpy
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * The settings screen's services on iOS.
+ *
+ * Everything the common sheet drives that has a real answer here gets one:
+ * the Automix model files are fetched from the same release assets Android
+ * uses (same names, sizes and SHA-256), the backup round trip writes the
+ * same schema Android reads and applies — preferences and listening months
+ * both — the image cache is coil's, and the folder label comes off the
+ * document the picker handed back. Subsystems that are Android's (USB
+ * DAC / bit-perfect, Wear, LAN connect, Drive auth, karaoke hardware)
+ * answer with the honest idle state their rows already know how to print,
+ * and the actions those rows cannot reach are guarded by those same states
+ * (a null DAC volume hides the slider; a false bit-perfect ready drops the
+ * footer).
+ */
+internal object IosSettingsHost : SettingsHost {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // — Listen Together / Connect-to-PC: the sockets wave —
+    override val party: StateFlow<PartySettingsView> = MutableStateFlow(PartySettingsView())
+    override val connectLan: StateFlow<ConnectLanView> = MutableStateFlow(ConnectLanView())
+
+    // — Output: no exclusive-mode driver on iOS; the row prints "System
+    //   default" and the bit-perfect footer stays away (ready = false). —
+    override val audioRoute: StateFlow<OutputRouteView> =
+        MutableStateFlow(OutputRouteView(sink = "AVAudioEngine"))
+    override val bitPerfectStatus: StateFlow<BitPerfectStatus> = MutableStateFlow(BitPerfectStatus())
+    override val bitPerfectReady: StateFlow<Boolean> = MutableStateFlow(false)
+    override val dacVolume: StateFlow<DacVolumeView?> = MutableStateFlow(null)
+
+    override fun setBitPerfectHardwareVolume(db: Double) {
+        // Unreachable: a null DAC volume hides the slider this would move.
+    }
+
+    override val dolbyAtmosSupported: Boolean = false
+
+    // — Wear: Apple Watch is out of scope by decision; the row says so. —
+    override val wearWatch: StateFlow<WearWatchView> =
+        MutableStateFlow(WearWatchView(WearWatchState.NOT_INSTALLED))
+
+    override fun watchInstallerAvailable(): Boolean = false
+
+    override fun refreshWatches() {
+        // No Wear OS on iOS (Apple Watch excluded by decision).
+    }
+
+    // — Karaoke's stem engine is Android's; the row's subtitle says
+    //   "not supported" while [karaokeUnsupported] holds. —
+    override val karaokeUnsupported: StateFlow<Boolean> = MutableStateFlow(true)
+
+    override fun setKaraokeAlertAsking(asking: Boolean) {
+        // The alert it would raise is Android's; the unsupported subtitle
+        // already tells the whole truth on this platform.
+    }
+
+    // — Google Drive backup: the account/auth wave —
+    override val driveBackup: StateFlow<DriveBackupView> = MutableStateFlow(DriveBackupView())
+
+    // — Automix model files: fetched here exactly as Android fetches them. —
+    // A getter: [automixStates] is declared below, and object properties
+    // initialize top-down.
+    override val automixState: StateFlow<AutomixModelState> get() = automixStates
+    override val automixTotalBytes: Long get() = automixModels.sumOf { it.bytes }
+    override val automixPresentBytes: Long get() = automixModels.filter(::isPresent).sumOf { it.bytes }
+    override val automixMissingBytes: Long get() = automixModels.filterNot(::isPresent).sumOf { it.bytes }
+
+    override fun deleteAutomixModels() {
+        val manager = NSFileManager.defaultManager
+        automixModels.forEach { manager.removeItemAtPath(pathFor(it), null) }
+        automixStates.value = AutomixModelState.Missing
+    }
+
+    override fun downloadAutomixModels() {
+        if (automixModels.all(::isPresent)) {
+            automixStates.value = AutomixModelState.Ready
+            return
+        }
+        if (automixStates.value is AutomixModelState.Downloading) return
+        automixStates.value = AutomixModelState.Downloading(0f)
+        scope.launch { fetchMissing() }
+    }
+
+    // — Local music folder: the picker hands back a file URL; the label is
+    //   the folder's name, the same thing Android shows. —
+    override fun localMusicFolderLabel(uri: String): String? =
+        NSURL(string = uri)?.lastPathComponent ?: uri.substringAfterLast('/').ifEmpty { null }
+
+    // — Song cache: the iOS player streams through the system and keeps no
+    //   on-disk audio cache, so there is nothing to drop and the row's
+    //   confirmation is honest. —
+    override fun clearSongCache(onDone: () -> Unit) {
+        onDone()
+    }
+
+    override fun clearImageCache() {
+        val loader = coil3.SingletonImageLoader.get()
+        loader.memoryCache?.clear()
+        scope.launch { runCatching { loader.diskCache?.clear() } }
+    }
+
+    // — Backup: the same schema Android writes, round-tripped here. —
+    override fun backupSuggestedName(): String {
+        val formatter = NSDateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "bitchord-backup-${formatter.stringFromDate(NSDate())}.json"
+    }
+
+    override suspend fun exportBackup(uriString: String): Result<Int> = runCatching {
+        val path = NSURL(string = uriString)?.path ?: error("Couldn't open that file for writing")
+        val buckets = ListeningStats.exportAll()
+        val file = IosBackupFile(
+            versionName = packageVersionName(),
+            exportedAt = isoNow(),
+            settings = AppSettings.exportPrefs().mapNotNull { (key, value) ->
+                IosPrefValue.of(value)?.let { key to it }
+            }.toMap(),
+            listening = buckets,
+        )
+        val text = json.encodeToString(IosBackupFile.serializer(), file)
+        val data = (text as NSString).dataUsingEncoding(NSUTF8StringEncoding)
+            ?: error("Couldn't encode the backup")
+        val written = data.writeToFile(path, true)
+        if (!written) error("Couldn't write the backup file")
+        presentShareSheet(path)
+        buckets.size
+    }
+
+    override suspend fun importBackup(uriString: String): Result<BackupImportSummary> = runCatching {
+        val path = NSURL(string = uriString)?.path ?: error("Couldn't open that file")
+        val data = NSData.dataWithContentsOfFile(path) ?: error("Couldn't open that file")
+        val text = NSString.create(data = data, encoding = NSUTF8StringEncoding) as String?
+            ?: error("Couldn't read that file")
+        val file = runCatching { json.decodeFromString(IosBackupFile.serializer(), text) }
+            .getOrElse { error("That doesn't look like a BitChord backup") }
+        require(file.app == "bitchord") { "That backup is from another app" }
+        require(file.version <= 1) { "That backup was written by a newer version of BitChord" }
+        ListeningStats.importAll(file.listening)
+        AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
+        BackupImportSummary(months = file.listening.size, from = file.versionName)
+    }
+
+    // — Launcher icons: iOS ships one icon (the asset catalog has no
+    //   alternates), so the row shows that one and applying it is the
+    //   no-op it is on Android when the choice is already current. —
+    override val appIconOptions: List<AppIconOption> =
+        listOf(AppIconOption("Default", Res.string.app_icon_default))
+
+    override val currentAppIconId: String = "Default"
+
+    override fun applyAppIcon(id: String) {
+        // Only "Default" exists; there is no other alias to enable.
+    }
+
+    @Composable
+    override fun AppIconPreview(option: AppIconOption, modifier: Modifier) {
+        Image(
+            painter = painterResource(Res.drawable.app_icon_ios),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(22.dp)),
+        )
+    }
+
+    // ---------------------------------------------------------------------
+    // Automix model files — the same three release assets Android fetches.
+    // ---------------------------------------------------------------------
+
+    private data class ModelAsset(val fileName: String, val bytes: Long, val sha256: String)
+
+    /** Mirrors AutomixModels in the app module; source of truth for values. */
+    private val automixModels = listOf(
+        ModelAsset("beat_this_final0_q8.onnx", 23_138_816, "7801f9c1adfd5ff193f37ececa3320bf1fda1ddee2bf7de341cea4c25ffd0acd"),
+        ModelAsset("vocals_umxhq_int8.onnx", 9_054_206, "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb"),
+    )
+
+    private const val RELEASE_URL =
+        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_"
+
+    private val automixStates = MutableStateFlow<AutomixModelState>(initialAutomixState())
+
+    /** Missing until something asks: the same "has not asked yet" reading. */
+    private fun initialAutomixState(): AutomixModelState =
+        if (automixModels.all(::isPresent)) AutomixModelState.Ready else AutomixModelState.Missing
+
+    private fun modelsDir(): String = NSHomeDirectory() + "/files"
+
+    private fun pathFor(model: ModelAsset): String = modelsDir() + "/" + model.fileName
+
+    private fun isPresent(model: ModelAsset): Boolean =
+        NSFileManager.defaultManager.fileExistsAtPath(pathFor(model))
+
+    private suspend fun fetchMissing() {
+        val missing = automixModels.filterNot(::isPresent)
+        if (missing.isEmpty()) {
+            automixStates.value = AutomixModelState.Ready
+            return
+        }
+        var done = 0L
+        val total = automixModels.sumOf { it.bytes }
+        for (model in missing) {
+            try {
+                fetchOne(model)
+            } catch (e: Throwable) {
+                DebugLog.w("BitChord", "Automix model download failed: ${e.message}")
+                automixStates.value = AutomixModelState.Failed
+                return
+            }
+            done += model.bytes
+            automixStates.value = AutomixModelState.Downloading(done.toFloat() / total.toFloat())
+        }
+        automixStates.value =
+            if (automixModels.all(::isPresent)) AutomixModelState.Ready
+            else AutomixModelState.Failed
+    }
+
+    private suspend fun fetchOne(model: ModelAsset): Unit = suspendCancellableCoroutine { cont ->
+        val url = NSURL.URLWithString(RELEASE_URL + model.fileName)
+        if (url == null) {
+            cont.resumeWithException(IllegalArgumentException("bad model url"))
+            return@suspendCancellableCoroutine
+        }
+        val task = NSURLSession.sharedSession.dataTaskWithURL(url) { data, _, error ->
+            try {
+                if (error != null || data == null) error("download failed: $error")
+                val bytes = data.toByteArray()
+                if (bytes.size.toLong() != model.bytes) {
+                    error("size mismatch: ${bytes.size} != ${model.bytes}")
+                }
+                val digest = sha256(bytes).joinToString("") { b ->
+                    (b.toInt() and 0xff).toString(16).padStart(2, '0')
+                }
+                if (digest != model.sha256) error("sha256 mismatch: $digest")
+                val dir = modelsDir()
+                // Positional: K/N's selector-derived labels are not worth
+                // guessing at when the C signature is fixed.
+                NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
+                val nsData = NSData(bytes = bytes.refTo(0), length = bytes.size.toULong())
+                val ok = nsData.writeToFile(pathFor(model), true)
+                if (!ok) error("couldn't write model to disk")
+                cont.resume(Unit)
+            } catch (e: Throwable) {
+                cont.resumeWithException(e)
+            }
+        }
+        task.resume()
+    }
+
+    // ---------------------------------------------------------------------
+    // Backup schema — byte-for-byte the app module's Backup.kt (schema 1).
+    // ---------------------------------------------------------------------
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    @Serializable
+    private data class IosBackupFile(
+        val app: String = "bitchord",
+        val version: Int = 1,
+        val versionName: String = "",
+        val exportedAt: String = "",
+        val settings: Map<String, IosPrefValue> = emptyMap(),
+        val listening: List<StoredBucket> = emptyList(),
+    )
+
+    @Serializable
+    private data class IosPrefValue(
+        val type: String,
+        val value: String? = null,
+        val values: List<String> = emptyList(),
+    ) {
+        fun decoded(): Any? = when (type) {
+            "bool" -> value?.toBooleanStrictOrNull()
+            "int" -> value?.toIntOrNull()
+            "long" -> value?.toLongOrNull()
+            "float" -> value?.toFloatOrNull()
+            "string" -> value
+            "stringSet" -> values.toSet()
+            else -> null
+        }
+
+        companion object {
+            fun of(value: Any?): IosPrefValue? = when (value) {
+                is Boolean -> IosPrefValue("bool", value.toString())
+                is Int -> IosPrefValue("int", value.toString())
+                is Long -> IosPrefValue("long", value.toString())
+                is Float -> IosPrefValue("float", value.toString())
+                is String -> IosPrefValue("string", value)
+                is Set<*> -> IosPrefValue("stringSet", values = value.filterIsInstance<String>())
+                else -> null
+            }
+        }
+    }
+
+    private fun isoNow(): String {
+        val formatter = NSDateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZZZZZ"
+        formatter.locale = platform.Foundation.NSLocale(localeIdentifier = "en_US_POSIX")
+        return formatter.stringFromDate(NSDate())
+    }
+
+    /** iOS has no "save as" for a file that does not exist yet: the backup
+     *  lands in this app's Documents and the share sheet is the destination
+     *  picker (Files, Drive, AirDrop — the same places Android's document
+     *  picker reaches). Anchored to the presenting controller's centre so
+     *  the popover has a source on iPad. */
+    private fun presentShareSheet(path: String) {
+        val controller = topViewController() ?: return
+        val sheet = UIActivityViewController(listOf(NSURL.fileURLWithPath(path)), null)
+        sheet.popoverPresentationController?.let { popover ->
+            popover.sourceView = controller.view
+            popover.sourceRect = controller.view.bounds
+        }
+        controller.presentViewController(sheet, animated = true, completion = null)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun NSData.toByteArray(): ByteArray =
+    ByteArray(length.toInt()).also { target ->
+        usePinned { pinned -> memcpy(pinned.addressOf(0), bytes, length) }
+    }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun ByteArray.refTo(index: Int): kotlinx.cinterop.CValuesRef<kotlinx.cinterop.ByteVar> =
+    kotlinx.cinterop.refTo(this, index)

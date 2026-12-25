@@ -44,7 +44,7 @@ private fun rootViewController(): UIViewController? {
     return window?.rootViewController
 }
 
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
     var top = rootViewController()
     while (true) {
         val presented = top?.presentedViewController ?: break
@@ -152,8 +152,10 @@ actual fun rememberLocalMusicFolderPicker(onPicked: (String?) -> Unit): () -> Un
 
 @Composable
 actual fun rememberBackupCreatePicker(onPicked: (String?) -> Unit): (String) -> Unit {
-    val holder = remember { DocumentPickerHolder(onPicked) }
-    holder.onPicked = onPicked
+    // iOS has no "save as" for a document that does not exist yet: hand the
+    // host its staging path in this app's Documents immediately, and let the
+    // host raise the share sheet once the file is written — that sheet is
+    // the destination picker (Files, Drive, AirDrop).
     return { suggestedName ->
         val dir = NSFileManager.defaultManager.URLsForDirectory(
             NSDocumentDirectory,
@@ -161,9 +163,7 @@ actual fun rememberBackupCreatePicker(onPicked: (String?) -> Unit): (String) -> 
         ).firstOrNull() as? NSURL
         val target = dir?.URLByAppendingPathComponent(suggestedName)
             ?: NSURL.fileURLWithPath(NSHomeDirectory() + "/" + suggestedName)
-        val picker = UIDocumentPickerViewController(forExportingURLs = listOf(target), asCopy = true)
-        picker.delegate = holder
-        topViewController()?.presentViewController(picker, animated = true, completion = null)
+        onPicked(target.absoluteString)
     }
 }
 
