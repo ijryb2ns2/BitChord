@@ -31,7 +31,9 @@ import platform.UIKit.UIScreen
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
-import platform.UniformTypeIdentifiers.UTType
+import platform.UniformTypeIdentifiers.UTTypeFolder
+import platform.UniformTypeIdentifiers.UTTypeItem
+import platform.UniformTypeIdentifiers.UTTypeJSON
 import platform.darwin.NSObject
 
 private fun rootViewController(): UIViewController? {
@@ -110,8 +112,7 @@ private fun oneDecimal(value: Double): String {
     return "$whole.$frac"
 }
 
-actual fun lowercaseForLabel(text: String): String =
-    (text as NSString).lowercaseString
+actual fun lowercaseForLabel(text: String): String = text.lowercase()
 
 actual fun packageVersionName(): String =
     NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "1.0"
@@ -139,7 +140,7 @@ actual fun rememberLocalMusicFolderPicker(onPicked: (String?) -> Unit): () -> Un
     val holder = remember { DocumentPickerHolder(onPicked) }
     holder.onPicked = onPicked
     return {
-        val types = listOf(UTType.folder)
+        val types = listOf(UTTypeFolder)
         val picker = UIDocumentPickerViewController(
             forOpeningContentTypes = types,
             asCopy = false,
@@ -173,11 +174,11 @@ actual fun rememberBackupOpenPicker(onPicked: (String?) -> Unit): (List<String>)
     return { mimes ->
         val types = mimes.mapNotNull { mime ->
             when {
-                mime.startsWith("application/json") -> UTType.json
-                mime == "*/*" -> UTType.item
+                mime.startsWith("application/json") -> UTTypeJSON
+                mime == "*/*" -> UTTypeItem
                 else -> null
             }
-        }.distinct().ifEmpty { listOf(UTType.item) }
+        }.distinct().ifEmpty { listOf(UTTypeItem) }
         val picker = UIDocumentPickerViewController(
             forOpeningContentTypes = types,
             asCopy = false,
@@ -200,7 +201,7 @@ actual fun rememberSettingsReturnLauncher(onReturned: () -> Unit): () -> Unit {
 
 @Composable
 actual fun rememberPerformanceRefreshRates(performanceRefreshRate: Int): PerformanceRefreshRates {
-    val maximum = UIScreen.mainScreen.maximumFramesPerSecond
+    val maximum = UIScreen.mainScreen.maximumFramesPerSecond.toInt()
     val supported = listOfNotNull(60, maximum).distinct().sorted()
     val selected = if (performanceRefreshRate in supported) performanceRefreshRate else maximum
     return PerformanceRefreshRates(supported = supported, selected = selected)
