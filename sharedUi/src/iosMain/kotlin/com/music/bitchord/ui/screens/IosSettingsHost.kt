@@ -41,6 +41,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
+import platform.Foundation.dataTaskWithURL
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
@@ -180,7 +181,7 @@ internal object IosSettingsHost : SettingsHost {
 
     override suspend fun importBackup(uriString: String): Result<BackupImportSummary> = runCatching {
         val path = NSURL(string = uriString)?.path ?: error("Couldn't open that file")
-        val data = NSData.dataWithContentsOfFile(path) ?: error("Couldn't open that file")
+        val data = NSFileManager.defaultManager.contentsAtPath(path) ?: error("Couldn't open that file")
         val text = NSString.create(data = data, encoding = NSUTF8StringEncoding) as String?
             ?: error("Couldn't read that file")
         val file = runCatching { json.decodeFromString(IosBackupFile.serializer(), text) }
