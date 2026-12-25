@@ -3,11 +3,16 @@
 package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.settings.AppSettings
@@ -35,6 +40,7 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSMutableData
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
@@ -207,12 +213,23 @@ internal object IosSettingsHost : SettingsHost {
 
     @Composable
     override fun AppIconPreview(option: AppIconOption, modifier: Modifier) {
-        Image(
-            painter = painterResource(Res.drawable.app_icon_ios),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.clip(RoundedCornerShape(22.dp)),
-        )
+        // The one iOS icon, drawn the way the asset catalog draws it: the
+        // white glyph on the brand gradient. (The CMP 1.10 resource
+        // generator does not emit an accessor for the bitmap added for
+        // this preview, so the vector the common UI already ships stands
+        // in — crisper at preview size than the raster was.)
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFB5C74), Color(0xFFFA233B)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(Res.drawable.ic_logo),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.72f),
+            )
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -288,8 +305,8 @@ internal object IosSettingsHost : SettingsHost {
                 // Positional: K/N's selector-derived labels are not worth
                 // guessing at when the C signature is fixed.
                 NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
-                val nsData = bytes.usePinned { pinned ->
-                    NSData.dataWithBytes(pinned.addressOf(0), bytes.size.toULong())
+                val nsData = NSMutableData().apply {
+                    bytes.usePinned { pinned -> appendBytes(pinned.addressOf(0), bytes.size.toULong()) }
                 }
                 val ok = nsData.writeToFile(pathFor(model), true)
                 if (!ok) error("couldn't write model to disk")
@@ -364,10 +381,12 @@ internal object IosSettingsHost : SettingsHost {
      *  the popover has a source on iPad. */
     private fun presentShareSheet(path: String) {
         val controller = topViewController() ?: return
-        val sheet = UIActivityViewController(listOf(NSURL.fileURLWithPath(path)), null)
+        val sheet = UIActivityViewController(
+            activityItems = listOf(NSURL.fileURLWithPath(path)),
+            applicationActivities = null,
+        )
         sheet.popoverPresentationController?.let { popover ->
             popover.sourceView = controller.view
-            popover.sourceRect = controller.view.bounds
         }
         controller.presentViewController(sheet, animated = true, completion = null)
     }
