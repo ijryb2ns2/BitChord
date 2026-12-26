@@ -18,7 +18,7 @@ concurrency:
 jobs:
   sim-smoke:
     name: iOS simulator smoke (launch + crash capture)
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -116,9 +116,10 @@ jobs:
           retention-days: 14
   ios:
     name: iOS compile
-    # macos-15-intel pool is being drained (jobs start then get cancelled
-    # mid-build); arm64 klibs + simulator arm64 build fine from arm64 hosts.
-    runs-on: macos-15
+    # macos-15(-intel) pools: queue waits now exceed GitHub's 15-min queue
+    # timeout and jobs get cancelled before ever starting. macos-26 pool.
+    # arm64 klibs + simulator arm64 build fine from arm64 hosts.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -214,7 +215,7 @@ jobs:
 
   ipa:
     name: iOS unsigned .ipa
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
