@@ -62,7 +62,14 @@ import com.music.bitchord.ui.screens.SettingsChoicePage
 import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.theme.BitChordTheme
 import dev.chrisbanes.haze.HazeState
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.ui.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -658,6 +665,30 @@ fun BitChordRoot() {
                                 .padding(bottom = if (entry == null) 86.dp else 14.dp),
                         )
                     } else {
+                        // Whole-player drag-to-dismiss: the sheet follows the
+                        // finger and settles back or down past the halfway
+                        // point, cooperating with the lists inside through
+                        // nested scroll instead of fighting them.
+                        val playerDrag = remember { AnchoredDraggableState(initialValue = PlayerSheetPos.Expanded) }
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val sheetHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+                            LaunchedEffect(sheetHeightPx) {
+                                playerDrag.updateAnchors(
+                                    DraggableAnchors {
+                                        PlayerSheetPos.Expanded at 0f
+                                        PlayerSheetPos.Dismissed at sheetHeightPx
+                                    },
+                                )
+                            }
+                            LaunchedEffect(playerDrag.currentValue) {
+                                if (playerDrag.currentValue == PlayerSheetPos.Dismissed) playerExpanded = false
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .offset { IntOffset(0, (playerDrag.offset ?: 0f).roundToInt()) }
+                                    .anchoredDraggable(playerDrag, Orientation.Vertical),
+                            ) {
                         NowPlayingScreen(
                             song = song,
                             isPlaying = pbIsPlaying,
@@ -712,25 +743,17 @@ fun BitChordRoot() {
                             windowHeight = windowHeight,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // The sheet's own settle: a deliberate pull down puts
-                        // the player back into its bar.
-                        Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(30.dp)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures { _, dy ->
-                                        if (dy > 40f) playerExpanded = false
-                                    }
-                                },
-                        )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** The raised player's two resting places: open over the pages, or settled back into its bar. */
+private enum class PlayerSheetPos { Expanded, Dismissed }
 
 /**
  * A pushed route whose page still lives Android-side. The row that opens it
