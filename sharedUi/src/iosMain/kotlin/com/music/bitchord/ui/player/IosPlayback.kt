@@ -32,6 +32,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSUR
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 
 /** The iOS root's handle: [IosPlayback] over AVPlayer. */

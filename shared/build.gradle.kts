@@ -86,6 +86,9 @@ kotlin {
         val iosMain by getting {
             dependencies {
                 api("io.ktor:ktor-client-darwin:3.5.2")
+                // The same stream resolution the phone runs, on this target:
+                // InnerTubeX publishes iosArm64 variants of the artifact.
+                api("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
             }
         }
         commonTest.dependencies {
