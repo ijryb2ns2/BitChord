@@ -75,7 +75,8 @@ fun MainViewController(): UIViewController {
                         .maxSizeBytes(100L * 1024 * 1024)
                         .build()
                 }
-                .crossfade(200)
+                // No crossfade builder on this platform (it is Android's);
+                // covers simply land when they arrive.
                 .build()
         }
     }

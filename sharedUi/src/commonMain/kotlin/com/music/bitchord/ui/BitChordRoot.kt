@@ -118,12 +118,16 @@ fun BitChordRoot() {
         // The five tabs' feeds: the repository answers, this root only lays
         // the results out. The message strings are resolved here because
         // FeedsState has no composition to read resources from.
-        val feeds = remember {
+        val nothingToExplore = composeStringResource(Res.string.nothing_to_explore)
+        val libraryEmptyMessage = composeStringResource(Res.string.library_empty)
+        val librarySignInDescription = composeStringResource(Res.string.library_sign_in_description)
+        val somethingWentWrong = composeStringResource(Res.string.something_went_wrong)
+        val feeds = remember(nothingToExplore, libraryEmptyMessage, librarySignInDescription, somethingWentWrong) {
             FeedsState(
-                nothingToExplore = composeStringResource(Res.string.nothing_to_explore),
-                libraryEmpty = composeStringResource(Res.string.library_empty),
-                librarySignInDescription = composeStringResource(Res.string.library_sign_in_description),
-                somethingWentWrong = composeStringResource(Res.string.something_went_wrong),
+                nothingToExplore = nothingToExplore,
+                libraryEmpty = libraryEmptyMessage,
+                librarySignInDescription = librarySignInDescription,
+                somethingWentWrong = somethingWentWrong,
             )
         }
         val homeState by feeds.home.collectAsStateWithLifecycle()
