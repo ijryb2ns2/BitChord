@@ -71,7 +71,7 @@ jobs:
             build 2>&1 | tee /tmp/simbuild.log || status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error::simulator build failed (exit $status)"
-            grep -E -B2 -A6 "error:|FAILURE:|What went wrong|e: file:" /tmp/simbuild.log | head -160 | sed 's|^|::error::|' || true
+            grep -E -B2 -A6 "error:|FAILURE:|What went wrong|e: file:" /tmp/simbuild.log | head -48 | sed 's|^|::error::|' || true
             exit $status
           fi
 
@@ -156,7 +156,7 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Every probe is guarded: this block runs under bash -eo pipefail.
             echo "::error::ios log lines: $(wc -l < /tmp/gradle-ios.log 2>/dev/null || echo missing)"
-            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-ios.log 2>/dev/null | head -200 || true)
+            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-ios.log 2>/dev/null | head -48 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             else
@@ -200,7 +200,7 @@ jobs:
           fi
           if [ "$status" -ne 0 ]; then
             echo "::error::android log lines: $(wc -l < /tmp/gradle-android.log 2>/dev/null || echo missing)"
-            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-android.log 2>/dev/null | head -200 || true)
+            matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-android.log 2>/dev/null | head -48 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             else
@@ -239,7 +239,7 @@ jobs:
             build 2>&1 | tee /tmp/xcodebuild.log || status=$?
           if [ "$status" -ne 0 ]; then
             echo "::error::xcodebuild failed (exit $status), log lines: $(wc -l < /tmp/xcodebuild.log 2>/dev/null || echo missing)"
-            matches=$(grep -E -B2 -A8 "error:|fatal error|FAILURE:|What went wrong|Caused by:|e: file:|Could not |Exception" /tmp/xcodebuild.log 2>/dev/null | head -240 || true)
+            matches=$(grep -E -B2 -A8 "error:|fatal error|FAILURE:|What went wrong|Caused by:|e: file:|Could not |Exception" /tmp/xcodebuild.log 2>/dev/null | head -56 || true)
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             else
