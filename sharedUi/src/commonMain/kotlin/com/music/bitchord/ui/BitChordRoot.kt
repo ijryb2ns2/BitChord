@@ -282,6 +282,7 @@ fun BitChordRoot() {
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val windowWidth: Dp = maxWidth
+            val windowHeight: Dp = maxHeight
             val direction = LocalLayoutDirection.current
 
             Box(Modifier.fillMaxSize()) {
@@ -479,7 +480,7 @@ fun BitChordRoot() {
                                 onSpotifyCanvasAuth = { PlayerPlatform.host.showMessage(iosUnavailable) },
                                 onAppLanguage = { PlayerPlatform.host.showMessage(iosUnavailable) },
                                 onEditSignatureApi = { PlayerPlatform.host.showMessage(iosUnavailable) },
-                                onConfirmBitPerfect = { on -> AppSettings.setBitPerfectMode(if (on) BitPerfectMode.USB_DIRECT else BitPerfectMode.OFF) },
+                                onConfirmBitPerfect = { AppSettings.setBitPerfectMode(it) },
                                 onConfirmFixedVolume = { PlayerPlatform.host.showMessage(iosUnavailable) },
                                 contentPadding = pagePadding,
                                 section = (entry.route as? AppRoute.SettingsSection)?.category,
@@ -491,30 +492,29 @@ fun BitChordRoot() {
                             SettingsChoicePage(
                                 choice = (entry.route as AppRoute.SettingsChoice).choice,
                                 onChosen = { navigator.pop() },
-                                onConfirmBitPerfect = { on -> AppSettings.setBitPerfectMode(if (on) BitPerfectMode.USB_DIRECT else BitPerfectMode.OFF) },
+                                onConfirmBitPerfect = { AppSettings.setBitPerfectMode(it) },
                                 contentPadding = pagePadding,
                             )
 
                         entry.route == AppRoute.Sources ->
                             SettingsPlatform.host.SourcesPage(pagePadding)
 
-                        entry.route == AppRoute.Downloads,
-                        entry.route == AppRoute.AccountScrobbling,
-                        entry.route == AppRoute.Equalizer,
-                        entry.route == AppRoute.EqualizerPresets,
-                        entry.route == AppRoute.Replay,
-                        entry.route == AppRoute.DriveBackup,
-                        entry.route == AppRoute.DriveDevices,
-                        entry.route == AppRoute.ListenTogether,
-                        entry.route == AppRoute.WearOs,
-                        entry.route == AppRoute.Connect,
-                        entry.route == AppRoute.Spotify,
-                        entry.route == AppRoute.Discord,
-                        entry.route == AppRoute.History,
-                        entry.route == AppRoute.Moods,
-                        is AppRoute.LibraryShowAll,
-                        is AppRoute.ArtistShelf,
-                        ->
+                        entry.route == AppRoute.Downloads ||
+                        entry.route == AppRoute.AccountScrobbling ||
+                        entry.route == AppRoute.Equalizer ||
+                        entry.route == AppRoute.EqualizerPresets ||
+                        entry.route == AppRoute.Replay ||
+                        entry.route == AppRoute.DriveBackup ||
+                        entry.route == AppRoute.DriveDevices ||
+                        entry.route == AppRoute.ListenTogether ||
+                        entry.route == AppRoute.WearOs ||
+                        entry.route == AppRoute.Connect ||
+                        entry.route == AppRoute.Spotify ||
+                        entry.route == AppRoute.Discord ||
+                        entry.route == AppRoute.History ||
+                        entry.route == AppRoute.Moods ||
+                        entry.route is AppRoute.LibraryShowAll ||
+                        entry.route is AppRoute.ArtistShelf ->
                             IosUnavailablePage(contentPadding = pagePadding)
 
                         else -> tabPages()
@@ -612,7 +612,7 @@ fun BitChordRoot() {
                             autoplayEnabled = pbAutoplay,
                             signedIn = signedIn,
                             accountName = account?.name,
-                            likeStatus = likeOverrides[song.videoId] ?: song.likeStatus ?: LikeStatus.INDIFFERENT,
+                            likeStatus = likeOverrides[song.videoId] ?: LikeStatus.INDIFFERENT,
                             onToggleLike = {
                                 if (signedIn) playback.toggleLike(song)
                                 else PlayerPlatform.host.showMessage(iosUnavailable)
@@ -645,7 +645,7 @@ fun BitChordRoot() {
                             lyricsOffsetOpen = false,
                             onDismissLyricsOffset = {},
                             windowWidth = windowWidth,
-                            windowHeight = maxHeight,
+                            windowHeight = windowHeight,
                             modifier = Modifier.fillMaxSize(),
                         )
                         // The sheet's own settle: a deliberate pull down puts

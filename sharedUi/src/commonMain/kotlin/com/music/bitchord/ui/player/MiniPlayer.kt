@@ -60,6 +60,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.BAR_GUTTER
+import com.music.bitchord.ui.components.optimizedHazeEffect
 import com.music.bitchord.ui.components.FadingLine
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.VideoThumbnails
