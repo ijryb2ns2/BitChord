@@ -115,6 +115,18 @@ kotlin {
         // pin — see the CMP_DESKTOP comment at the top of this file. Skia's
         // Matrix33 changed shape between skiko 0.9 and 0.15, and bytecode built
         // against 0.9 NoSuchMethodError'd the desktop's 0.15 at draw time.
+        val iosMain by getting {
+            dependencies {
+                // Artwork transport on Apple targets: Coil's Ktor fetcher
+                // over the Darwin engine (the OkHttp fetcher is Android's,
+                // registered in BitChordApplication). Without it every
+                // AsyncImage fails on iOS and draws nothing — covers and
+                // the account avatar alike. Registered explicitly in
+                // MainViewController.
+                api("io.coil-kt.coil3:coil-network-ktor3:3.1.0")
+                api("io.ktor:ktor-client-darwin:3.5.2")
+            }
+        }
         jvmMain.dependencies {
             api("org.jetbrains.compose.ui:ui-desktop:$CMP_DESKTOP")
         }

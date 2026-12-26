@@ -35,6 +35,18 @@ internal object IosAuthUiHost : AuthUiHost {
         // store records — a plain-prefs fallback read on a device whose
         // Keychain this build cannot unwrap still answers honestly.
         if (_signedIn.value) Log.d("BitChord", "restored session for ${_account.value?.name}")
+        // Cold start, as BitChordApplication restores the phone's session:
+        // the cookie first, then which channel it acts as, then the scope
+        // refresh in the background. Without this the feeds would ask
+        // anonymously while the UI believes a listener is signed in.
+        val activeSession = store.sessions.firstOrNull { it.accountId == store.activeAccountId }
+        if (activeSession != null) {
+            Innertube.cookie = activeSession.cookie
+            activeProfileOrNull()?.let { profile ->
+                Innertube.selectChannel(profile.pageId, profile.dataSyncId, profile.authUser)
+            }
+            scope.launch { runCatching { Innertube.ensureSessionScope() } }
+        }
     }
 
     override fun signIn(session: CapturedSession, mode: WebSessionMode, onResult: (Boolean) -> Unit) {

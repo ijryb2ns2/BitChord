@@ -11,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,11 +28,19 @@ import com.music.bitchord.auth.AuthUi
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.WebSessionScreen
 import com.music.bitchord.data.model.SearchFilter
+import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.model.withoutVideos
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.explore
 import com.music.bitchord.sharedui.resources.home
 import com.music.bitchord.sharedui.resources.library
+import com.music.bitchord.sharedui.resources.library_empty
+import com.music.bitchord.sharedui.resources.library_sign_in_description
+import com.music.bitchord.sharedui.resources.listen_now
+import com.music.bitchord.sharedui.resources.nothing_to_explore
+import com.music.bitchord.sharedui.resources.something_went_wrong
 import com.music.bitchord.sharedui.resources.radio
 import com.music.bitchord.sharedui.resources.search
 import com.music.bitchord.sharedui.resources.settings
@@ -53,7 +62,6 @@ import com.music.bitchord.ui.screens.SettingsChoicePage
 import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.theme.BitChordTheme
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
@@ -68,11 +76,12 @@ private const val TAB_SEARCH = 4
  *
  * Android keeps drawing [com.music.bitchord.MainActivity]'s own root (the
  * full `BitChordApp`) until the MainViewModel wave moves that wiring here —
- * both roots draw these same sharedUi screens. Until that wave, the tabs are
- * fed [UiState.Loading] skeletons and the settings rows whose pages still
- * live app-side answer with the standing no-op; the real data feeds grow in
- * behind each E4 wave, and every callback here is answered as that wiring
- * lands.
+ * both roots draw these same sharedUi screens. The tabs are fed by
+ * [FeedsState] from the same common repository the phone's view model reads.
+ * What still answers with the standing no-op is only what has no iOS
+ * counterpart yet: tapping through to a release page or starting playback
+ * (the routes/player waves) and the settings rows whose pages still live
+ * app-side. Every callback here is answered as that wiring lands.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,10 +95,10 @@ fun BitChordRoot() {
         val libraryList = rememberLazyListState()
         val searchList = rememberLazyListState()
         val pull = rememberPullToRefreshState()
-        // The two settings FloatingBottomBar reads; real feeds arrive with the
-        // settings wave, false is the honest standing answer until then.
-        val reduceDynamicBlur = remember { MutableStateFlow(false) }
-        val reduceAnimation = remember { MutableStateFlow(false) }
+        // The two settings FloatingBottomBar reads, out of the same prefs
+        // the settings sheet writes.
+        val reduceDynamicBlur = AppSettings.reduceDynamicBlur
+        val reduceAnimation = AppSettings.reduceAnimation
 
         // The one back stack: settings and its pages push over the tabs. No
         // release pages exist here yet, so depth is pinned at zero and pop
@@ -105,6 +114,76 @@ fun BitChordRoot() {
         var webSession by remember { mutableStateOf<WebSessionMode?>(null) }
         val signedIn by AuthUi.host.signedIn.collectAsStateWithLifecycle()
         val account by AuthUi.host.account.collectAsStateWithLifecycle()
+
+        // The five tabs' feeds: the repository answers, this root only lays
+        // the results out. The message strings are resolved here because
+        // FeedsState has no composition to read resources from.
+        val feeds = remember {
+            FeedsState(
+                nothingToExplore = composeStringResource(Res.string.nothing_to_explore),
+                libraryEmpty = composeStringResource(Res.string.library_empty),
+                librarySignInDescription = composeStringResource(Res.string.library_sign_in_description),
+                somethingWentWrong = composeStringResource(Res.string.something_went_wrong),
+            )
+        }
+        val homeState by feeds.home.collectAsStateWithLifecycle()
+        val homeRefreshing by feeds.homeRefreshing.collectAsStateWithLifecycle()
+        val homeLoadingMore by feeds.homeLoadingMore.collectAsStateWithLifecycle()
+        val homeRecentlyPlayedLoading by feeds.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
+        val homeChips by feeds.chips.collectAsStateWithLifecycle()
+        val selectedChip by feeds.selectedChip.collectAsStateWithLifecycle()
+        val homeChipFeed by feeds.chipFeed.collectAsStateWithLifecycle()
+        val chipRefreshing by feeds.chipRefreshing.collectAsStateWithLifecycle()
+        val chipLoadingMore by feeds.chipLoadingMore.collectAsStateWithLifecycle()
+        val exploreState by feeds.explore.collectAsStateWithLifecycle()
+        val exploreRefreshing by feeds.exploreRefreshing.collectAsStateWithLifecycle()
+        val mixesState by feeds.mixes.collectAsStateWithLifecycle()
+        val mixesRefreshing by feeds.mixesRefreshing.collectAsStateWithLifecycle()
+        val libraryState by feeds.library.collectAsStateWithLifecycle()
+        val libraryRefreshing by feeds.libraryRefreshing.collectAsStateWithLifecycle()
+        val searchQuery by feeds.query.collectAsStateWithLifecycle()
+        val searchFilter by feeds.filter.collectAsStateWithLifecycle()
+        val searchResults by feeds.results.collectAsStateWithLifecycle()
+        val searchLoadingMore by feeds.searchLoadingMore.collectAsStateWithLifecycle()
+        val searchScrollReset by feeds.searchScrollReset.collectAsStateWithLifecycle()
+        val searchSuggestions by feeds.suggestions.collectAsStateWithLifecycle()
+        val typeaheadResults by feeds.typeaheadResults.collectAsStateWithLifecycle()
+        val searchHistory by feeds.history.collectAsStateWithLifecycle()
+
+        // Explore, Radio and Library load the first time their tab is shown,
+        // as the phone's tabs do; Home and search run from the start.
+        LaunchedEffect(selectedTab) {
+            when (selectedTab) {
+                TAB_EXPLORE -> feeds.onExploreShown()
+                TAB_RADIO -> feeds.onMixesShown()
+                TAB_LIBRARY -> feeds.onLibraryShown()
+                else -> Unit
+            }
+        }
+
+        // Only what Home draws: the settings-backed row filters, applied
+        // exactly as MainActivity applies them to the same feed.
+        val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
+        val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
+        val hideHomeChips by AppSettings.hideHomeChips.collectAsStateWithLifecycle()
+        LaunchedEffect(hideHomeChips) {
+            if (hideHomeChips && feeds.selectedChip.value != null) feeds.selectHomeChip(null)
+        }
+        val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
+            val loaded = homeState as? UiState.Success
+            if (loaded != null && (hideHomeVideos || hideRecents)) {
+                var shelves = loaded.data
+                if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
+                if (hideHomeVideos) shelves = shelves.withoutVideos()
+                UiState.Success(shelves)
+            } else {
+                homeState
+            }
+        }
+        val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
+            val loaded = homeChipFeed as? UiState.Success
+            if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
+        }
 
         val tabs = listOf(
             BottomTab(composeStringResource(Res.string.home), BitChordIcons.Home),
@@ -131,7 +210,10 @@ fun BitChordRoot() {
             Box(Modifier.fillMaxSize()) {
                 Scaffold(
                     bottomBar = {
-                        FloatingBottomBar(
+                        // Settings is a pushed page, not a tab: the bar steps
+                        // aside for it (and the content padding follows), the
+                        // way a pushed page covers the tabs on the phone.
+                        if (entry == null) FloatingBottomBar(
                             tabs = tabs,
                             selectedIndex = selectedTab,
                             onTabSelected = { selectedTab = it },
@@ -156,48 +238,66 @@ fun BitChordRoot() {
                         bottom = inner.calculateBottomPadding(),
                     )
 
-                    when {
-                        entry == null -> when (selectedTab) {
+                    // The tab pages, drawn for a tab itself and underneath
+                    // any pushed route this root does not own — the same
+                    // pages either way, so the fallthrough shows them too
+                    // rather than a blank page.
+                    val tabPages: @Composable () -> Unit = {
+                        when (selectedTab) {
                             TAB_HOME -> HomeScreen(
-                                state = UiState.Loading,
+                                state = if (selectedChip != null) visibleHomeChipFeed else visibleHomeState,
                                 listState = homeList,
                                 onItemClick = { _, _ -> },
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
+                                onRetry = {
+                                    selectedChip?.let(feeds::selectHomeChip) ?: feeds.loadHome()
+                                },
+                                refreshing = if (selectedChip != null) chipRefreshing else homeRefreshing,
+                                onRefresh = {
+                                    if (selectedChip != null) feeds.refreshHomeChip() else feeds.refreshHome()
+                                },
                                 pullState = pull,
                                 contentPadding = contentPadding,
-                                title = homeLabel,
+                                title = composeStringResource(Res.string.listen_now),
+                                signedIn = signedIn,
+                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onLoadMore = {
+                                    if (selectedChip != null) feeds.loadMoreHomeChip() else feeds.loadMoreHome()
+                                },
+                                loadingMore = if (selectedChip != null) chipLoadingMore else homeLoadingMore,
+                                recentlyPlayedLoading = homeRecentlyPlayedLoading,
+                                chips = homeChips,
+                                selectedChip = selectedChip,
+                                onChipSelect = feeds::selectHomeChip,
                             )
 
                             TAB_EXPLORE -> ExploreScreen(
-                                state = UiState.Loading,
+                                state = exploreState,
                                 listState = exploreList,
                                 onCategoryClick = {},
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
+                                onRetry = feeds::loadExplore,
+                                refreshing = exploreRefreshing,
+                                onRefresh = feeds::refreshExplore,
                                 pullState = pull,
                                 contentPadding = contentPadding,
                             )
 
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
-                                state = UiState.Loading,
+                                state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesList,
                                 onItemClick = {},
-                                onRetry = {},
+                                onRetry = feeds::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                refreshing = false,
-                                onRefresh = {},
+                                refreshing = mixesRefreshing,
+                                onRefresh = feeds::refreshMixes,
                                 pullState = pull,
                                 contentPadding = contentPadding,
                             )
 
                             TAB_LIBRARY -> LibraryScreen(
                                 signedIn = signedIn,
-                                state = UiState.Loading,
+                                state = libraryState,
                                 listState = libraryList,
                                 onShelfItemClick = {},
                                 onShelfItemLongPress = {},
@@ -205,9 +305,9 @@ fun BitChordRoot() {
                                 onShowAll = {},
                                 replay = {},
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
+                                onRetry = feeds::loadLibrary,
+                                refreshing = libraryRefreshing,
+                                onRefresh = feeds::refreshLibrary,
                                 pullState = pull,
                                 contentPadding = contentPadding,
                                 links = emptyList(),
@@ -215,17 +315,17 @@ fun BitChordRoot() {
                             )
 
                             else -> SearchScreen(
-                                query = "",
-                                onQueryChange = {},
-                                filter = SearchFilter.ALL,
+                                query = searchQuery,
+                                onQueryChange = feeds::onQueryChange,
+                                filter = searchFilter,
                                 currentSong = null,
                                 isPlaying = false,
-                                onFilterChange = {},
-                                results = null,
-                                loadingMore = false,
-                                onLoadMore = {},
+                                onFilterChange = feeds::onFilterChange,
+                                results = searchResults,
+                                loadingMore = searchLoadingMore,
+                                onLoadMore = feeds::loadMoreSearchResults,
                                 listState = searchList,
-                                scrollResetTrigger = 0,
+                                scrollResetTrigger = searchScrollReset,
                                 focusRequested = false,
                                 onFocusHandled = {},
                                 onSongClick = { _, _ -> },
@@ -234,14 +334,17 @@ fun BitChordRoot() {
                                 onTopResultPlay = {},
                                 onTopResultPlaylist = {},
                                 onBrowseClick = {},
-                                history = emptyList(),
-                                suggestions = emptyList(),
-                                typeaheadResults = emptyList(),
-                                onSubmit = {},
-                                onSuggestionClick = {},
-                                onHistoryClick = {},
-                                onHistoryRemove = {},
-                                onHistoryClear = {},
+                                history = searchHistory,
+                                suggestions = searchSuggestions,
+                                typeaheadResults = typeaheadResults,
+                                onSubmit = feeds::submitSearch,
+                                onSuggestionClick = feeds::searchFor,
+                                // A history row carries its entity's artwork;
+                                // until history taps open entities directly
+                                // (the routes wave), its title is the search.
+                                onHistoryClick = { feeds.searchFor(it.title) },
+                                onHistoryRemove = feeds::removeSearch,
+                                onHistoryClear = feeds::clearSearchHistory,
                                 contentPadding = PaddingValues(
                                     bottom = inner.calculateBottomPadding(),
                                     start = inner.calculateStartPadding(direction),
@@ -249,7 +352,10 @@ fun BitChordRoot() {
                                 ),
                                 topPadding = topBarContentPadding(),
                             )
-                        }
+                        }                    }
+
+                    when {
+                        entry == null -> tabPages()
 
                         entry.route == AppRoute.Settings || entry.route is AppRoute.SettingsSection ->
                             SettingsScreen(
@@ -290,103 +396,7 @@ fun BitChordRoot() {
                                 contentPadding = pagePadding,
                             )
 
-                        // Routes whose pages still live app-side never get
-                        // pushed from here — their settings rows hold the
-                        // standing no-op until the routes wave moves them.
-                        // The tab shows underneath rather than a blank page.
-                        else -> when (selectedTab) {
-                            TAB_HOME -> HomeScreen(
-                                state = UiState.Loading,
-                                listState = homeList,
-                                onItemClick = { _, _ -> },
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
-                                pullState = pull,
-                                contentPadding = contentPadding,
-                                title = homeLabel,
-                            )
-
-                            TAB_EXPLORE -> ExploreScreen(
-                                state = UiState.Loading,
-                                listState = exploreList,
-                                onCategoryClick = {},
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
-                                pullState = pull,
-                                contentPadding = contentPadding,
-                            )
-
-                            TAB_RADIO -> MixesScreen(
-                                title = radioLabel,
-                                state = UiState.Loading,
-                                signedIn = signedIn,
-                                listState = mixesList,
-                                onItemClick = {},
-                                onRetry = {},
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                refreshing = false,
-                                onRefresh = {},
-                                pullState = pull,
-                                contentPadding = contentPadding,
-                            )
-
-                            TAB_LIBRARY -> LibraryScreen(
-                                signedIn = signedIn,
-                                state = UiState.Loading,
-                                listState = libraryList,
-                                onShelfItemClick = {},
-                                onShelfItemLongPress = {},
-                                onNewPlaylist = {},
-                                onShowAll = {},
-                                replay = {},
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                onRetry = {},
-                                refreshing = false,
-                                onRefresh = {},
-                                pullState = pull,
-                                contentPadding = contentPadding,
-                                links = emptyList(),
-                                deviceItems = emptyList(),
-                            )
-
-                            else -> SearchScreen(
-                                query = "",
-                                onQueryChange = {},
-                                filter = SearchFilter.ALL,
-                                currentSong = null,
-                                isPlaying = false,
-                                onFilterChange = {},
-                                results = null,
-                                loadingMore = false,
-                                onLoadMore = {},
-                                listState = searchList,
-                                scrollResetTrigger = 0,
-                                focusRequested = false,
-                                onFocusHandled = {},
-                                onSongClick = { _, _ -> },
-                                onSongLongPress = {},
-                                onSongSwipe = {},
-                                onTopResultPlay = {},
-                                onTopResultPlaylist = {},
-                                onBrowseClick = {},
-                                history = emptyList(),
-                                suggestions = emptyList(),
-                                typeaheadResults = emptyList(),
-                                onSubmit = {},
-                                onSuggestionClick = {},
-                                onHistoryClick = {},
-                                onHistoryRemove = {},
-                                onHistoryClear = {},
-                                contentPadding = PaddingValues(
-                                    bottom = inner.calculateBottomPadding(),
-                                    start = inner.calculateStartPadding(direction),
-                                    end = inner.calculateEndPadding(direction),
-                                ),
-                                topPadding = topBarContentPadding(),
-                            )
-                        }
+                        else -> tabPages()
                     }
                 }
 

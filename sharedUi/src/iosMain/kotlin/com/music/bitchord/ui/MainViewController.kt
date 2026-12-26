@@ -6,11 +6,24 @@ import com.music.bitchord.auth.AuthUi
 import com.music.bitchord.auth.IosAuthUiHost
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.IosAppSettingsHost
+import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.settings.openPreferences
 import com.music.bitchord.ui.player.IosPlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.screens.IosSettingsHost
 import com.music.bitchord.ui.screens.SettingsHost
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import okio.Path
+import okio.Path.Companion.toPath
+import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 
 /**
@@ -40,10 +53,43 @@ fun MainViewController(): UIViewController {
     // because a window can be rebuilt without the process restarting.
     if (!settingsInstalled) {
         settingsInstalled = true
-        AppSettings.init(openPreferences("bitchord_settings"), IosAppSettingsHost)
+        val settingsPrefs = openPreferences("bitchord_settings")
+        AppSettings.init(settingsPrefs, IosAppSettingsHost)
+        SearchHistory.init(settingsPrefs)
         SettingsHost.install(IosSettingsHost)
+        // Artwork transport: with no network fetcher registered, every
+        // AsyncImage on iOS — covers and the account avatar alike — fails
+        // silently and draws nothing. Android registers OkHttp's in its
+        // SingletonImageLoader factory; iOS registers Ktor's (Darwin
+        // engine underneath), with the phone's cache sizes. Installed
+        // before the first frame can draw an image.
+        SingletonImageLoader.setSafe { context ->
+            ImageLoader.Builder(context)
+                .components { add(KtorNetworkFetcherFactory()) }
+                .memoryCache {
+                    MemoryCache.Builder().maxSizePercent(context, 0.20).build()
+                }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(imageCacheDir())
+                        .maxSizeBytes(100L * 1024 * 1024)
+                        .build()
+                }
+                .crossfade(200)
+                .build()
+        }
     }
     return ComposeUIViewController { BitChordRoot() }
+}
+
+/** The coil disk cache's home: the system caches directory, as Android's is its cacheDir. */
+private fun imageCacheDir(): Path {
+    val caches = NSFileManager.defaultManager.URLsForDirectory(
+        NSCachesDirectory,
+        NSUserDomainMask,
+    ).firstOrNull() as? NSURL
+    val base = caches?.path ?: (NSHomeDirectory() + "/Library/Caches")
+    return (base + "/image_cache").toPath()
 }
 
 /** Whether [MainViewController] has run its install block this process. */
