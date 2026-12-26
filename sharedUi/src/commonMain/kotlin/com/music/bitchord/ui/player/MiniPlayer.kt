@@ -502,7 +502,7 @@ fun MiniPlayer(
                         pause = Icons.Rounded.Pause,
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) Res.pause else Res.play),
+                        contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
@@ -553,7 +553,7 @@ internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?
 internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
     PlayerSkipGlyph(
         motion = motion,
-        contentDescription = stringResource(Res.widget_next),
+        contentDescription = stringResource(Res.string.widget_next),
         tint = tint,
         modifier = Modifier
             .size(NEXT_GLYPH_SIZE)
