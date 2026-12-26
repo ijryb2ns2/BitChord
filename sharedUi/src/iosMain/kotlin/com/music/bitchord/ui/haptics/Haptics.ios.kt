@@ -158,7 +158,7 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
 
     private fun restart() {
         memScoped {
-            val error = alloc<ObjCObjectVar<NSError>>()
+            val error = alloc<ObjCObjectVar<NSError?>>()
             engine.startAndReturnError(error.ptr)
         }
     }
@@ -171,7 +171,7 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
         // player creation/start below simply comes back false.
         return runCatching {
             memScoped {
-                val error = alloc<ObjCObjectVar<NSError>>()
+                val error = alloc<ObjCObjectVar<NSError?>>()
                 engine.startAndReturnError(error.ptr)
                 val player = engine.createPlayerWithPattern(pattern, error.ptr) ?: return@memScoped false
                 player.startAtTime(0.0, error.ptr)
@@ -256,11 +256,11 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
                 return null
             }
             val engine = memScoped {
-                val error = alloc<ObjCObjectVar<NSError>>()
+                val error = alloc<ObjCObjectVar<NSError?>>()
                 CHHapticEngine(andReturnError = error.ptr)
             } ?: return null
             val started = memScoped {
-                val error = alloc<ObjCObjectVar<NSError>>()
+                val error = alloc<ObjCObjectVar<NSError?>>()
                 engine.startAndReturnError(error.ptr)
             }
             if (!started) return null
