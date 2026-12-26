@@ -74,7 +74,7 @@ object YouTubeTranscriptLyrics {
         if (!YOUTUBE_ID.matches(videoId)) return null
         val response = runCatching { Innertube.transcript(videoId) }.getOrNull()
             ?: return null
-        response.objectsNamed("transcriptCueRenderer").mapNotNull { cue ->
+        return response.objectsNamed("transcriptCueRenderer").mapNotNull { cue ->
             val start = (cue["startOffsetMs"] as? JsonPrimitive)?.longOrNull
                 ?: return@mapNotNull null
             val text = cue["cue"]?.youtubeStrings()?.joinToString("").orEmpty()
