@@ -145,12 +145,12 @@ internal object IosPlayerHost : PlayerHost {
 
     /**
      * "Replace music videos with tracks" is honoured as picture policy: under
-     * the setting the video is heard as its song and no picture ever loads;
-     * inside a party everyone hears the one cut, picture included.
+     * the setting the video is heard as its song and no picture ever loads.
+     * (The party exception Android keeps lives in its app-side Listen
+     * Together; there is no party on this platform yet.)
      */
     override fun showsMusicVideoPicture(videoId: String): Boolean =
-        !AppSettings.preferMusicOnly.value ||
-            com.music.bitchord.data.listentogether.ListenTogether.state.value.inParty
+        !AppSettings.preferMusicOnly.value
 
     @Composable
     override fun MusicVideo(

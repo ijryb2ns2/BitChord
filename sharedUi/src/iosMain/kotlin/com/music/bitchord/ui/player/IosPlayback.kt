@@ -24,7 +24,8 @@ import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVURLAsset
-import platform.AVFoundation.AVURLAssetHTTPHeaderFieldsKey
+import platform.AVFoundation.rate
+import platform.AVFAudio.setActive
 import platform.AVFoundation.addPeriodicTimeObserverForInterval
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
@@ -79,7 +80,7 @@ internal class IosAudioEngine(
 
     fun load(url: String, headers: Map<String, String>) {
         val nsUrl = NSURL.URLWithString(url) ?: return
-        val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeaderFieldsKey to headers))
+        val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>("AVURLAssetHTTPHeaderFieldsKey" to headers))
         player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset))
     }
 
@@ -130,7 +131,7 @@ internal object IosVideoPlayer {
             } ?: return@launch
             if (loadedId != videoId) return@launch
             val nsUrl = NSURL.URLWithString(stream.url) ?: return@launch
-            val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeaderFieldsKey to stream.headers))
+            val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>("AVURLAssetHTTPHeaderFieldsKey" to stream.headers))
             player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset))
             aspect.value = stream.aspect
             while (loadedId == videoId && !ready) {
@@ -166,15 +167,16 @@ internal object IosPlayerConfigStore : InnerTubeXResolver.ConfigStore {
 
     override fun getString(key: String): String? = defaults.stringForKey(key)
 
-    override fun getLong(key: String): Long? =
-        if (defaults.objectForKey(key) == null) null else defaults.longForKey(key)
+    // Stored as strings: the long accessors are not both bound in this
+    // platform library, and the config values are small.
+    override fun getLong(key: String): Long? = defaults.stringForKey(key)?.toLongOrNull()
 
     override fun putString(key: String, value: String) {
         defaults.setObject(value, key)
     }
 
     override fun putLong(key: String, value: Long) {
-        defaults.setLong(value, key)
+        defaults.setObject(value.toString(), key)
     }
 }
 
@@ -372,7 +374,7 @@ internal object IosPlayback : PlaybackHandle {
     override fun previousRestarts(): Boolean = position.positionMs > 3_000L
 
     override fun toggleLike(song: Song) {
-        val previous = LikeState.overrides.value[song.videoId] ?: song.likeStatus ?: LikeStatus.INDIFFERENT
+        val previous = LikeState.overrides.value[song.videoId] ?: LikeStatus.INDIFFERENT
         val next = if (previous == LikeStatus.LIKE) LikeStatus.INDIFFERENT else LikeStatus.LIKE
         if (previous == next) return
         LikeState.set(song.videoId, next)
