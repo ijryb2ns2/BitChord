@@ -43,6 +43,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDate
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
+import platform.Foundation.writeToFile
 import kotlin.concurrent.Volatile
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
@@ -156,7 +157,7 @@ object InnerTubeXResolver {
             .filter { !it.endsWith(".tmp") }
         names.sortedByDescending { name ->
             val attrs = manager.attributesOfItemAtPath("$dir/$name", null)
-            ((attrs?.get(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970 ?: 0.0)
+            ((attrs?.get(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970() ?: 0.0)
         }.drop(KEPT_PLAYERS).forEach { manager.removeItemAtPath("$dir/$it", null) }
     }
 
