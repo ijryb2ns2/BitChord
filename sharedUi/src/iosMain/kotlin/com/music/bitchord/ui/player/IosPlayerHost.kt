@@ -209,7 +209,7 @@ internal object IosPlayerHost : PlayerHost {
 
     /** No toast view yet; the message reaches the device log where a crash log would find it. */
     override fun showMessage(message: String) {
-        NSLog("BitChord: %@", message)
+        NSLog("%@", "BitChord: $message" as platform.Foundation.NSString)
     }
 
     /** The pipeline dialog describes Android's audio engine; this platform has no such sheet to draw. */

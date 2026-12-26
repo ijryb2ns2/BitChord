@@ -57,7 +57,7 @@ actual fun settingsToast(message: String) {
     // No toast host before the shell wires one in; the message still reaches
     // the system log, and rows that only confirm an action keep their inline
     // status text (the backup rows never relied on the toast alone).
-    NSLog("settings: %@", message)
+    NSLog("%@", "settings: $message" as platform.Foundation.NSString)
     val controller = topViewController() ?: return
     val alert = platform.UIKit.UIAlertController.alertControllerWithTitle(
         null,
