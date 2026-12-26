@@ -543,14 +543,12 @@ internal object IosPlayback : PlaybackHandle {
         rebuildOrder()
     }
 
-    private companion object {
-        /** One ask's whole budget, cipher-solving included on a cold start. */
-        const val ASK_TIMEOUT_MS = 25_000L
+    /** One ask's whole budget, cipher-solving included on a cold start. */
+    private const val ASK_TIMEOUT_MS = 25_000L
 
-        /** How long a loaded item may take to reach ReadyToPlay before its rung is given up. */
-        const val READY_TIMEOUT_MS = 12_000L
-        const val READY_POLL_MS = 200L
-    }
+    /** How long a loaded item may take to reach ReadyToPlay before its rung is given up. */
+    private const val READY_TIMEOUT_MS = 12_000L
+    private const val READY_POLL_MS = 200L
 
     // — Advance —
 
