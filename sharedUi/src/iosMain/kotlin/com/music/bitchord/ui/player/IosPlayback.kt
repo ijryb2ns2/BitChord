@@ -19,19 +19,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import platform.AVFoundation.AVAudioSession
-import platform.AVFoundation.AVAudioSessionCategoryPlayback
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
-import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVURLAsset
-import platform.AVFoundation.AVURLAssetHTTPHeadersKey
+import platform.AVFoundation.AVURLAssetHTTPHeaderFieldsKey
+import platform.AVFoundation.addPeriodicTimeObserverForInterval
+import platform.AVFoundation.currentItem
+import platform.AVFoundation.currentTime
+import platform.AVFoundation.duration
+import platform.AVFoundation.pause
+import platform.AVFoundation.play
+import platform.AVFoundation.replaceCurrentItemWithPlayerItem
+import platform.AVFoundation.seekToTime
+import platform.AVFoundation.status
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSUR
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import kotlin.concurrent.Volatile
@@ -57,12 +64,12 @@ internal class IosAudioEngine(
         player.addPeriodicTimeObserverForInterval(CMTimeMakeWithSeconds(0.25, 600), null) { _ ->
             val item = player.currentItem
             val posSeconds = CMTimeGetSeconds(player.currentTime())
-            val durSeconds = item?.let { CMTimeGetSeconds(it.duration()) } ?: Double.NaN
+            val durSeconds = item?.let { CMTimeGetSeconds(it.duration) } ?: Double.NaN
             onTick(
-                positionMs = if (posSeconds.isFinite()) (posSeconds * 1000.0).toLong() else 0L,
-                durationMs = if (durSeconds.isFinite() && durSeconds > 0) (durSeconds * 1000.0).toLong() else 0L,
-                playing = player.timeControlStatus == AVPlayerTimeControlStatusPlaying,
-                ready = item?.status == AVPlayerItemStatusReadyToPlay,
+                if (posSeconds.isFinite()) (posSeconds * 1000.0).toLong() else 0L,
+                if (durSeconds.isFinite() && durSeconds > 0) (durSeconds * 1000.0).toLong() else 0L,
+                player.rate != 0f,
+                item?.status == AVPlayerItemStatusReadyToPlay,
             )
         }
         NSNotificationCenter.defaultCenter.addObserverForName(
@@ -72,7 +79,7 @@ internal class IosAudioEngine(
 
     fun load(url: String, headers: Map<String, String>) {
         val nsUrl = NSURL.URLWithString(url) ?: return
-        val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeadersKey to headers))
+        val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeaderFieldsKey to headers))
         player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset))
     }
 
@@ -123,7 +130,7 @@ internal object IosVideoPlayer {
             } ?: return@launch
             if (loadedId != videoId) return@launch
             val nsUrl = NSURL.URLWithString(stream.url) ?: return@launch
-            val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeadersKey to stream.headers))
+            val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>(AVURLAssetHTTPHeaderFieldsKey to stream.headers))
             player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset))
             aspect.value = stream.aspect
             while (loadedId == videoId && !ready) {
