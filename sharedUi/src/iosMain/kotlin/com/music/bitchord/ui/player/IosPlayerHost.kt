@@ -176,7 +176,7 @@ internal object IosPlayerHost : PlayerHost {
     }
 
     @Composable
-    override fun rememberRemoteArtworkUrl(song: Song?): String? = null
+    override fun rememberRemoteArtworkUrl(song: Song?): String? = song?.thumbnailUrl
 
     override val volume: SystemVolume by lazy { IosSystemVolume() }
 

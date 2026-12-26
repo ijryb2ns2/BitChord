@@ -1,8 +1,6 @@
 package com.music.bitchord.data.lyrics
 
 import com.music.bitchord.data.innertube.Innertube
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -12,28 +10,28 @@ import kotlinx.serialization.json.longOrNull
 
 /** Lyrics exposed by YouTube Music's Lyrics tab for the exact playing video. */
 object YouTubeMusicLyrics {
-    suspend fun lyrics(videoId: String): List<LyricLine>? = withContext(Dispatchers.IO) {
-        if (!YOUTUBE_ID.matches(videoId)) return@withContext null
-        val next = runCatching { Innertube.next(videoId) }.getOrNull() ?: return@withContext null
+    suspend fun lyrics(videoId: String): List<LyricLine>? {
+        if (!YOUTUBE_ID.matches(videoId)) return null
+        val next = runCatching { Innertube.next(videoId) }.getOrNull() ?: return null
         val endpoint = next.objectsNamed("tabRenderer")
             .firstOrNull { it.youtubeStrings().any { text -> text.equals("Lyrics", ignoreCase = true) } }
             ?.objectsNamed("browseEndpoint")?.firstOrNull()
             ?: next.objectsNamed("tabRenderer").drop(1).firstNotNullOfOrNull {
                 it.objectsNamed("browseEndpoint").firstOrNull()
             }
-            ?: return@withContext null
+            ?: return null
         val browseId = (endpoint["browseId"] as? JsonPrimitive)?.contentOrNull
-            ?: return@withContext null
+            ?: return null
         val params = (endpoint["params"] as? JsonPrimitive)?.contentOrNull
         // The web client is answered with the plain description shelf even
         // when the track has timed lyrics; only the mobile client gets the
         // timedLyricsModel. Ask as the phone first, then fall back to the
         // shelf it returns (if any) or the web client's, which always has it.
         val mobile = runCatching { Innertube.browseMobile(browseId, params) }.getOrNull()
-        mobile?.let(::timedLyrics)?.let { return@withContext it }
-        mobile?.let(::plainLyrics)?.let { return@withContext it }
+        mobile?.let(::timedLyrics)?.let { return it }
+        mobile?.let(::plainLyrics)?.let { return it }
         val web = runCatching { Innertube.browse(browseId, params) }.getOrNull()
-        web?.let(::plainLyrics)
+        return web?.let(::plainLyrics)
     }
 }
 
@@ -72,10 +70,10 @@ private fun findArray(element: JsonElement, name: String): JsonArray? = when (el
 
 /** Timed YouTube transcript/captions for the exact playing video. */
 object YouTubeTranscriptLyrics {
-    suspend fun lyrics(videoId: String): List<LyricLine>? = withContext(Dispatchers.IO) {
-        if (!YOUTUBE_ID.matches(videoId)) return@withContext null
+    suspend fun lyrics(videoId: String): List<LyricLine>? {
+        if (!YOUTUBE_ID.matches(videoId)) return null
         val response = runCatching { Innertube.transcript(videoId) }.getOrNull()
-            ?: return@withContext null
+            ?: return null
         response.objectsNamed("transcriptCueRenderer").mapNotNull { cue ->
             val start = (cue["startOffsetMs"] as? JsonPrimitive)?.longOrNull
                 ?: return@mapNotNull null

@@ -82,6 +82,10 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.data.lyrics.LyricsSource
+import com.music.bitchord.data.lyrics.YouTubeMusicLyrics
+import com.music.bitchord.data.lyrics.YouTubeTranscriptLyrics
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.ui.player.SongActionsSheet
 import androidx.compose.runtime.rememberCoroutineScope
@@ -180,6 +184,32 @@ fun BitChordRoot() {
         val iosUnavailable = composeStringResource(Res.string.ios_feature_unavailable)
         val pbSong by playback.currentSong.collectAsStateWithLifecycle()
         val pbIsPlaying by playback.isPlaying.collectAsStateWithLifecycle()
+
+
+        // What the player shows for this track: the account's stated rating
+        // (so the star and the thumbs agree with it, dislikes included) and
+        // its words where YouTube has them. The full multi-source lyrics
+        // race stays with the JVM repository; YouTube's own timed lyrics
+        // are the source every platform here can ask the same way.
+        val playerSongId = pbSong?.videoId
+        var playerLyrics by remember { mutableStateOf<List<LyricLine>?>(null) }
+        var playerLyricsChecked by remember { mutableStateOf(false) }
+        LaunchedEffect(playerSongId) {
+            playerLyrics = null
+            playerLyricsChecked = false
+            val videoId = playerSongId ?: return@LaunchedEffect
+            YtMusicRepository.songMenu(videoId).onSuccess { menu ->
+                LikeState.rememberStated(videoId, menu.likeStatus)
+            }
+            playerLyrics = YouTubeMusicLyrics.lyrics(videoId)
+                ?: YouTubeTranscriptLyrics.lyrics(videoId)
+            playerLyricsChecked = true
+        }
+        // The background liked-sync seeds every row's heart/star; start it
+        // with the session instead of waiting for a first Library visit.
+        LaunchedEffect(signedIn) {
+            if (signedIn) feeds.onLibraryShown()
+        }
         val pbIsLoading by playback.isLoading.collectAsStateWithLifecycle()
         val pbQueue by playback.queue.collectAsStateWithLifecycle()
         val pbQueueIndex by playback.queueIndex.collectAsStateWithLifecycle()
@@ -193,6 +223,15 @@ fun BitChordRoot() {
         // playback handle, its ratings written through LikeState.
         var menuSong by remember { mutableStateOf<Song?>(null) }
         val rootScope = rememberCoroutineScope()
+        fun rateSong(song: Song, status: LikeStatus) {
+            val previous = LikeState.overrides.value[song.videoId] ?: LikeStatus.INDIFFERENT
+            LikeState.set(song.videoId, status)
+            rootScope.launch {
+                YtMusicRepository.rate(song.videoId, status).onFailure {
+                    LikeState.set(song.videoId, previous)
+                }
+            }
+        }
         SongActionsSheet(
             song = menuSong,
             signedIn = signedIn,
@@ -709,6 +748,15 @@ fun BitChordRoot() {
                                 if (signedIn) playback.toggleLike(song)
                                 else PlayerPlatform.host.showMessage(iosUnavailable)
                             },
+                            onToggleDislike = {
+                                if (signedIn) {
+                                    val current = likeOverrides[song.videoId] ?: LikeStatus.INDIFFERENT
+                                    rateSong(
+                                        song,
+                                        if (current == LikeStatus.DISLIKE) LikeStatus.INDIFFERENT else LikeStatus.DISLIKE,
+                                    )
+                                } else PlayerPlatform.host.showMessage(iosUnavailable)
+                            },
                             onPlayPause = { playback.togglePlayPause() },
                             onNext = { playback.next() },
                             onPrevious = { playback.previous() },
@@ -730,11 +778,11 @@ fun BitChordRoot() {
                             onOpenArtist = { _, _ -> },
                             onOpenPlaybackSource = {},
                             onListenTogether = {},
-                            lyrics = null,
-                            lyricsSource = null,
+                            lyrics = playerLyrics,
+                            lyricsSource = if (playerLyrics != null) LyricsSource.YOUTUBE_MUSIC else null,
                             lyricsProviderStates = emptyMap(),
                             onSelectLyricsProvider = {},
-                            lyricsUnavailable = true,
+                            lyricsUnavailable = playerLyricsChecked && playerLyrics == null,
                             lyricsOffsetOpen = false,
                             onDismissLyricsOffset = {},
                             windowWidth = windowWidth,

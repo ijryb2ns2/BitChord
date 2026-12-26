@@ -137,6 +137,15 @@ internal fun SongActionsSheet(
         }
     }
 
+    // The account's own rating for this song, where the row states one —
+    // seeded liked songs cover LIKE, but a dislike from another session
+    // only shows up here.
+    LaunchedEffect(videoId) {
+        YtMusicRepository.songMenu(videoId).onSuccess { menu ->
+            LikeState.rememberStated(videoId, menu.likeStatus)
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -395,15 +395,21 @@ internal object IosSettingsHost : SettingsHost {
         }
         if (digest != model.sha256) error("sha256 mismatch: $digest")
         val dir = modelsDir()
-        NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
+        val manager = NSFileManager.defaultManager
+        val created = manager.createDirectoryAtPath(dir, true, null, null)
+        val dirThere = manager.fileExistsAtPath(dir)
+        TrackLog.d("BitChord", "Automix model dir $dir created=$created exists=$dirThere")
+        if (!dirThere) error("couldn't create model directory at $dir")
         // Not apply{}: inside it, `bytes` would resolve to
         // NSData.bytes (the receiver's member), shadowing the downloaded bytes.
         val nsData = NSMutableData()
         bytes.usePinned { pinned ->
             nsData.appendBytes(pinned.addressOf(0), bytes.size.toULong())
         }
-        val ok = nsData.writeToFile(pathFor(model), true)
-        if (!ok) error("couldn't write model to disk")
+        val path = pathFor(model)
+        var ok = nsData.writeToFile(path, true)
+        if (!ok) ok = nsData.writeToFile(path, false)
+        if (!ok) error("couldn't write model to $path (dir exists=${manager.fileExistsAtPath(dir)})")
         TrackLog.d("BitChord", "Automix model stored: ${model.fileName} (${bytes.size} bytes)")
     }
 

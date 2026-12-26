@@ -2,6 +2,7 @@ package com.music.bitchord.ui
 
 import com.music.bitchord.auth.AuthUi
 import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.HomeChip
 import com.music.bitchord.data.model.HomeShelf
@@ -520,6 +521,7 @@ class FeedsState(
                 // Liked Music is published with only its first page on the
                 // tab; the rest syncs into LikeState in the background so a
                 // liked track past the first page still reads as liked.
+                LikeState.seedLiked(page.likedSongs.mapTo(HashSet()) { it.videoId })
                 page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
                 if (page.isEmpty) UiState.Error(libraryEmpty)
                 else UiState.Success(page.copy(likedContinuation = null))

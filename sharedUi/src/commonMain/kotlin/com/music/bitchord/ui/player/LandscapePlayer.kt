@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -461,6 +462,7 @@ internal fun LandscapeCredits(
     /** The menu glyph is briefly the undo arrow after a quality upgrade. */
     showRevertCue: Boolean,
     onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit = {},
     onOpenMenu: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     /** Null browse id for anyone but the lead credit — see [NowPlayingScreen]. */
@@ -512,6 +514,17 @@ internal fun LandscapeCredits(
         // An in-app YouTube download keeps its account identity.
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (signedIn || song.usesDeviceLikes(signedIn)) {
+                val disliked = likeStatus == LikeStatus.DISLIKE
+                CircleGlyph(
+                    icon = Icons.Rounded.ThumbDown,
+                    contentDescription = stringResource(Res.string.dislike),
+                    onClick = onToggleDislike,
+                    active = disliked,
+                    haptic = if (disliked) Haptic.ToggleOff else Haptic.ToggleOn,
+                    showDisc = false,
+                    iconSize = iconSize,
+                )
+                Spacer(Modifier.width(8.dp))
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(
                     icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
