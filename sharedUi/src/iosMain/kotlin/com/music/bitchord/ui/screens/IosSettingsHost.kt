@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sha256
 import com.music.bitchord.data.stats.ListeningStats
@@ -353,8 +354,8 @@ internal object IosSettingsHost : SettingsHost {
             try {
                 fetchOne(model)
             } catch (e: Throwable) {
-                DebugLog.w("BitChord", "Automix model download failed: ${e.message}")
-                automixStates.value = AutomixModelState.Failed
+                TrackLog.w("BitChord", "Automix model download failed (${model.fileName}): ${e.message}")
+                automixStates.value = AutomixModelState.Failed(e.message ?: e.toString())
                 return
             }
             done += model.bytes
@@ -362,13 +363,18 @@ internal object IosSettingsHost : SettingsHost {
         }
         automixStates.value =
             if (automixModels.all(::isPresent)) AutomixModelState.Ready
-            else AutomixModelState.Failed
+            else AutomixModelState.Failed("download incomplete")
     }
 
     // The release host answers with a redirect to its CDN; the Darwin
     // transport follows it the way the feeds' artwork does. (The NSURLSession
     // ask this replaced never landed bytes on device.)
     private val modelClient = HttpClient(Darwin) {
+        // Named outright rather than trusted to defaults: the release URL
+        // 302s to a signed CDN link, and a client that stops there hands
+        // back the redirect instead of the file.
+        followRedirects = true
+        expectSuccess = false
         install(HttpTimeout) {
             requestTimeoutMillis = 300_000
             connectTimeoutMillis = 30_000
@@ -376,7 +382,11 @@ internal object IosSettingsHost : SettingsHost {
     }
 
     private suspend fun fetchOne(model: ModelAsset) {
-        val bytes = modelClient.get(RELEASE_URL + model.fileName).bodyAsBytes()
+        val response = modelClient.get(RELEASE_URL + model.fileName)
+        if (response.status.value !in 200..299) {
+            error("HTTP ${response.status.value} for ${model.fileName}")
+        }
+        val bytes = response.bodyAsBytes()
         if (bytes.size.toLong() != model.bytes) {
             error("size mismatch: ${bytes.size} != ${model.bytes}")
         }
@@ -394,6 +404,7 @@ internal object IosSettingsHost : SettingsHost {
         }
         val ok = nsData.writeToFile(pathFor(model), true)
         if (!ok) error("couldn't write model to disk")
+        TrackLog.d("BitChord", "Automix model stored: ${model.fileName} (${bytes.size} bytes)")
     }
 
     // ---------------------------------------------------------------------

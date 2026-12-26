@@ -298,6 +298,7 @@ fun SettingsScreen(
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
+    val hideDislikedSongs by AppSettings.hideDislikedSongs.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
     val homeSpeedDial by AppSettings.homeSpeedDial.collectAsStateWithLifecycle()
     val hideHomeChips by AppSettings.hideHomeChips.collectAsStateWithLifecycle()
@@ -889,12 +890,13 @@ fun SettingsScreen(
                     )
                     // The action sits under the description rather than on the
                     // right, where it squeezed the title and the text.
-                    AutomixModelState.Failed -> SettingsRow(
+                    is AutomixModelState.Failed -> SettingsRow(
                         icon = SfIcons.Download,
                         title = automixModelTitle,
                         subtitleContent = {
                             SubtitleWithAction(
-                                composeStringResource(Res.string.automix_models_failed),
+                                model.reason?.takeIf { it.isNotBlank() }
+                                    ?: composeStringResource(Res.string.automix_models_failed),
                                 composeStringResource(Res.string.retry),
                             )
                         },
@@ -1126,6 +1128,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
+                )
+            }
+            val hideDislikedTitle = composeStringResource(Res.string.hide_disliked_songs)
+            row(hideDislikedTitle, "dislike", "hide", "disliked songs", "feed", "home", "search") {
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = hideDislikedTitle,
+                    subtitle = composeStringResource(Res.string.hide_disliked_songs_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hideDislikedSongs,
+                            onCheckedChange = AppSettings::setHideDislikedSongs,
+                        )
+                    },
+                    onClick = { AppSettings.setHideDislikedSongs(!hideDislikedSongs) },
                 )
             }
             val hideTopPicksTitle = composeStringResource(Res.string.hide_top_picks)

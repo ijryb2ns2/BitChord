@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.window.ComposeUIViewController
 import com.music.bitchord.auth.AuthUi
 import com.music.bitchord.auth.IosAuthUiHost
+import com.music.bitchord.data.DebugLog
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.IosAppSettingsHost
 import com.music.bitchord.data.settings.SearchHistory
@@ -53,6 +55,19 @@ fun MainViewController(): UIViewController {
     // because a window can be rebuilt without the process restarting.
     if (!settingsInstalled) {
         settingsInstalled = true
+        // The shared code's DebugLog has no sink until an application
+        // installs one — the phone routes it to logcat, and without this
+        // every line the feeds and resolver write vanishes on iOS,
+        // failures included. Route it to the same NSLog the track log
+        // uses (NSString-wrapped there, so lines cannot trap).
+        DebugLog.sink = DebugLog.Sink { level, tag, message, error ->
+            when (level) {
+                'D' -> TrackLog.d(tag, message)
+                'W' -> if (error != null) TrackLog.w(tag, message, error) else TrackLog.w(tag, message)
+                'E' -> if (error != null) TrackLog.e(tag, message, error) else TrackLog.e(tag, message)
+                else -> TrackLog.i(tag, message)
+            }
+        }
         val settingsPrefs = openPreferences("bitchord_settings")
         AppSettings.init(settingsPrefs, IosAppSettingsHost)
         SearchHistory.init(settingsPrefs)

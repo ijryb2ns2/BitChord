@@ -1,6 +1,7 @@
 package com.music.bitchord.ui
 
 import com.music.bitchord.auth.AuthUi
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.HomeChip
 import com.music.bitchord.data.model.HomeShelf
@@ -172,6 +173,7 @@ class FeedsState(
                         val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                             .filter { homeSeenTitles.add(it.title.lowercase()) }
                         if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+                        DebugLog.d("Feed", "home shelves: " + shelves.joinToString { "${it.title}[${it.items.size}]" })
                     }
                     if (generation == homeGeneration) {
                         recent?.await()?.onSuccess { shelf ->

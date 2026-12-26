@@ -687,4 +687,13 @@
 <plurals name="downloads_failed_count">
         <item quantity="other">下載 · %1$d 個失敗</item>
     </plurals>
+    <string name="dislike">不喜歡</string>
+    <string name="start_radio">播放電台</string>
+    <string name="download">下載</string>
+    <string name="open_album">開啟專輯</string>
+    <string name="open_artist">開啟藝人</string>
+    <string name="song_info">歌曲資訊</string>
+    <string name="add_to_playlist">新增至播放清單</string>
+    <string name="hide_disliked_songs">隱藏不喜歡的歌曲</string>
+    <string name="hide_disliked_songs_subtitle">標記為不喜歡的歌曲會從首頁與搜尋結果隱藏</string>
 </resources>

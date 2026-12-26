@@ -562,6 +562,14 @@ object AppSettings {
     /** Music videos come off the Home feed, along with any shelf left with nothing else on it. */
     val hideHomeVideos = MutableStateFlow(false)
 
+    /**
+     * Songs the listener marked Dislike leave Home and search entirely,
+     * judged by [com.music.bitchord.data.LikeState] overrides — the check
+     * runs where the rows are drawn, so a dislike taken in the song menu
+     * hides the row from the next frame.
+     */
+    val hideDislikedSongs = MutableStateFlow(false)
+
     /** Home's Top Picks for You shelf. */
     val hideTopPicks = MutableStateFlow(false)
 
@@ -1275,6 +1283,7 @@ object AppSettings {
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
+        hideDislikedSongs.value = prefs.getBoolean(KEY_HIDE_DISLIKED_SONGS, false)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, false)
         karaokeFeature.value = prefs.getBoolean(KEY_KARAOKE_FEATURE, false)
@@ -1794,6 +1803,11 @@ object AppSettings {
     fun setHideHomeVideos(value: Boolean) {
         hideHomeVideos.value = value
         prefs.edit().putBoolean(KEY_HIDE_HOME_VIDEOS, value).apply()
+    }
+
+    fun setHideDislikedSongs(value: Boolean) {
+        hideDislikedSongs.value = value
+        prefs.edit().putBoolean(KEY_HIDE_DISLIKED_SONGS, value).apply()
     }
 
     fun setKaraokeFeature(value: Boolean) {
@@ -2736,6 +2750,7 @@ object AppSettings {
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
+    private const val KEY_HIDE_DISLIKED_SONGS = "hide_disliked_songs"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
     private const val KEY_HOME_SPEED_DIAL = "home_speed_dial"
     private const val KEY_KARAOKE_FEATURE = "karaoke_feature"

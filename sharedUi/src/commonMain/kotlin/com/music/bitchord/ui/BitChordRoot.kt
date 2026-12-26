@@ -77,6 +77,10 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.SearchResult
+import com.music.bitchord.ui.player.SongActionsSheet
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.sharedui.resources.downloads
@@ -179,6 +183,27 @@ fun BitChordRoot() {
         val pbRepeat by playback.repeatMode.collectAsStateWithLifecycle()
         val pbAutoplay by playback.autoplayEnabled.collectAsStateWithLifecycle()
         val likeOverrides by LikeState.overrides.collectAsStateWithLifecycle()
+        // The song menu every long-press (and the player's own "more")
+        // opens: one sheet for the whole root, its transport asked of the
+        // playback handle, its ratings written through LikeState.
+        var menuSong by remember { mutableStateOf<Song?>(null) }
+        val rootScope = rememberCoroutineScope()
+        SongActionsSheet(
+            song = menuSong,
+            signedIn = signedIn,
+            likeStatus = menuSong?.let { likeOverrides[it.videoId] } ?: LikeStatus.INDIFFERENT,
+            onDismiss = { menuSong = null },
+            onPlayNext = { playback.playNext(it) },
+            onAddToQueue = { playback.addToQueue(it) },
+            onStartRadio = { song ->
+                rootScope.launch {
+                    YtMusicRepository.radio(song.videoId).onSuccess { songs ->
+                        if (songs.isNotEmpty()) playback.playQueue(songs, 0)
+                    }
+                }
+            },
+            onUnavailable = { PlayerPlatform.host.showMessage(iosUnavailable) },
+        )
 
         val homeState by feeds.home.collectAsStateWithLifecycle()
         val homeRefreshing by feeds.homeRefreshing.collectAsStateWithLifecycle()
@@ -218,30 +243,66 @@ fun BitChordRoot() {
         // Only what Home draws: the settings-backed row filters, applied
         // exactly as MainActivity applies them to the same feed.
         val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
+        val hideDislikedSongs by AppSettings.hideDislikedSongs.collectAsStateWithLifecycle()
         val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
         val hideHomeChips by AppSettings.hideHomeChips.collectAsStateWithLifecycle()
         LaunchedEffect(hideHomeChips) {
             if (hideHomeChips && feeds.selectedChip.value != null) feeds.selectHomeChip(null)
         }
-        val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
+        val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents, hideDislikedSongs, likeOverrides) {
             val loaded = homeState as? UiState.Success
-            if (loaded != null && (hideHomeVideos || hideRecents)) {
+            if (loaded != null && (hideHomeVideos || hideRecents || hideDislikedSongs)) {
                 var shelves = loaded.data
                 if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
                 if (hideHomeVideos) shelves = shelves.withoutVideos()
+                if (hideDislikedSongs) shelves = shelves.withoutDisliked(likeOverrides)
                 UiState.Success(shelves)
             } else {
                 homeState
             }
         }
-        val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
+        val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos, hideDislikedSongs, likeOverrides) {
             val loaded = homeChipFeed as? UiState.Success
-            if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
+            if (loaded != null && (hideHomeVideos || hideDislikedSongs)) {
+                var shelves = loaded.data
+                if (hideHomeVideos) shelves = shelves.withoutVideos()
+                if (hideDislikedSongs) shelves = shelves.withoutDisliked(likeOverrides)
+                UiState.Success(shelves)
+            } else {
+                homeChipFeed
+            }
+        }
+        val visibleSearchResults = remember(searchResults, hideDislikedSongs, likeOverrides) {
+            val loaded = searchResults as? UiState.Success<List<SearchResult>>
+            if (loaded != null && hideDislikedSongs) {
+                UiState.Success(loaded.data.filterNot { result ->
+                    val videoId = when (result) {
+                        is SearchResult.Track -> result.song.videoId
+                        is SearchResult.TopTrack -> result.song.videoId
+                        is SearchResult.Browse -> null
+                    }
+                    videoId != null && likeOverrides[videoId] == LikeStatus.DISLIKE
+                })
+            } else {
+                searchResults
+            }
         }
 
         // A shelf card with a track plays it in its shelf's company; a card
         // without one opens its page — the detail wave's business, still a
         // no-op here.
+
+        /** These shelves without the songs the listener disliked, and without any shelf left empty. */
+        fun List<HomeShelf>.withoutDisliked(overrides: Map<String, LikeStatus>): List<HomeShelf> =
+            mapNotNull { shelf ->
+                val kept = shelf.items.filter { item -> overrides[item.videoId] != LikeStatus.DISLIKE }
+                when {
+                    kept.isEmpty() -> null
+                    kept.size == shelf.items.size -> shelf
+                    else -> shelf.copy(items = kept)
+                }
+            }
+
         fun shelfSong(item: ShelfItem): Song? = item.videoId?.let { videoId ->
             Song(
                 videoId = videoId,
@@ -356,6 +417,7 @@ fun BitChordRoot() {
                                 chips = homeChips,
                                 selectedChip = selectedChip,
                                 onChipSelect = feeds::selectHomeChip,
+                                onItemLongPress = { item -> shelfSong(item)?.let { menuSong = it } },
                             )
 
                             TAB_EXPLORE -> ExploreScreen(
@@ -377,6 +439,7 @@ fun BitChordRoot() {
                                 onItemClick = { item ->
                                     shelfSong(item)?.let { playback.playQueue(listOf(it), 0) }
                                 },
+                                onItemLongPress = { item -> shelfSong(item)?.let { menuSong = it } },
                                 onRetry = feeds::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = mixesRefreshing,
@@ -421,7 +484,7 @@ fun BitChordRoot() {
                                 currentSong = pbSong,
                                 isPlaying = pbIsPlaying,
                                 onFilterChange = feeds::onFilterChange,
-                                results = searchResults,
+                                results = visibleSearchResults,
                                 loadingMore = searchLoadingMore,
                                 onLoadMore = feeds::loadMoreSearchResults,
                                 listState = searchList,
@@ -429,7 +492,7 @@ fun BitChordRoot() {
                                 focusRequested = false,
                                 onFocusHandled = {},
                                 onSongClick = { songs, index -> playback.playQueue(songs, index) },
-                                onSongLongPress = {},
+                                onSongLongPress = { menuSong = it },
                                 onSongSwipe = {},
                                 onTopResultPlay = { playback.playQueue(listOf(it), 0) },
                                 onTopResultPlaylist = {},
@@ -631,8 +694,9 @@ fun BitChordRoot() {
                             onJumpTo = { playback.jumpTo(it) },
                             onRemoveFromQueue = { playback.removeFromQueue(it) },
                             onMoveInQueue = { from, to -> playback.moveInQueue(from, to) },
+                            onQueueSongMenu = { _, queueSong -> menuSong = queueSong },
                             onClearQueue = { playback.clearQueue() },
-                            onOpenMenu = {},
+                            onOpenMenu = { menuSong = song },
                             onOpenAlbum = {},
                             onOpenArtist = { _, _ -> },
                             onOpenPlaybackSource = {},

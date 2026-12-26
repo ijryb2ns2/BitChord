@@ -50,6 +50,12 @@ interface PlaybackHandle {
 
     /** The heart: optimistic, rolled back when the account refuses it. */
     fun toggleLike(song: Song)
+
+    /** Insert [song] right after the current track. Default: unsupported here. */
+    fun playNext(song: Song) {}
+
+    /** Append [song] to the queue. Default: unsupported here. */
+    fun addToQueue(song: Song) {}
 }
 
 /** The platform's [PlaybackHandle]: the AVPlayer controller on iOS. */

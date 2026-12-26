@@ -228,7 +228,7 @@ object AutomixModels {
         } catch (e: Exception) {
             Log.w(TAG, "Model download failed", e)
             synchronized(lock) { failedAt = SystemClock.elapsedRealtime() }
-            _state.value = AutomixModelState.Failed
+            _state.value = AutomixModelState.Failed(e.message)
         }
     }
 

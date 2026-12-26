@@ -814,4 +814,13 @@
     </plurals>
     <string name="ios_feature_unavailable">Not available on iOS yet</string>
     <string name="ios_source_builtin_active">Built-in · always active</string>
+    <string name="dislike">Dislike</string>
+    <string name="start_radio">Start radio</string>
+    <string name="download">Download</string>
+    <string name="open_album">Open album</string>
+    <string name="open_artist">Open artist</string>
+    <string name="song_info">Song info</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="hide_disliked_songs">Hide disliked songs</string>
+    <string name="hide_disliked_songs_subtitle">Songs you dislike are taken off Home and search</string>
 </resources>

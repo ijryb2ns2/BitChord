@@ -9,5 +9,6 @@ sealed interface AutomixModelState {
     /** Not on disk, and nothing fetching them: Automix is off, or has not asked yet. */
     data object Missing : AutomixModelState
     data class Downloading(val fraction: Float) : AutomixModelState
-    data object Failed : AutomixModelState
+    /** The fetch failed; [reason] is the short cause the settings row can show as-is. */
+    data class Failed(val reason: String? = null) : AutomixModelState
 }

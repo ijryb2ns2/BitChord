@@ -19,9 +19,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.rate
@@ -84,11 +86,27 @@ internal class IosAudioEngine(
         ) { _ -> onEnded() }
     }
 
+    @Volatile
+    private var loadFailed = false
+
     fun load(url: String, headers: Map<String, String>) {
-        val nsUrl = NSURL.URLWithString(url) ?: return
+        loadFailed = false
+        val nsUrl = NSURL.URLWithString(url)
+        if (nsUrl == null) {
+            loadFailed = true
+            TrackLog.w("BitChord", "IosPlayback: stream URL would not parse", about = url.take(80))
+            return
+        }
         val asset = AVURLAsset(nsUrl, mapOf<Any?, Any?>("AVURLAssetHTTPHeaderFieldsKey" to headers))
         player.replaceCurrentItemWithPlayerItem(AVPlayerItem(asset))
     }
+
+    /** Whether the current item reached ReadyToPlay. */
+    fun ready(): Boolean = player.currentItem?.status == AVPlayerItemStatusReadyToPlay
+
+    /** Whether the current item failed outright: unparseable URL, refused headers, undecodable format. */
+    fun failed(): Boolean =
+        loadFailed || player.currentItem?.status == AVPlayerItemStatusFailed
 
     fun play() = player.play()
 
@@ -99,6 +117,7 @@ internal class IosAudioEngine(
     }
 
     fun clearItem() {
+        loadFailed = false
         player.replaceCurrentItemWithPlayerItem(null)
     }
 }
@@ -427,11 +446,10 @@ internal object IosPlayback : PlaybackHandle {
             IosVideoPlayer.clear()
         }
         scope.launch {
-            val extracted = resolve(song)
-            if (gen != generation) return@launch
-            if (extracted == null) {
+            if (!loadFirstPlayable(song, gen)) {
+                if (gen != generation) return@launch
                 _isLoading.value = false
-                TrackLog.w("BitChord", "IosPlayback: no stream served ${song.videoId}", about = song.videoId)
+                TrackLog.w("BitChord", "IosPlayback: no playable stream served ${song.videoId}", about = song.videoId)
                 // Skip the row rather than sit buffering on it forever; a
                 // repeat-one has nowhere to skip to, so it stops instead.
                 if (_repeatMode.value == 2) {
@@ -441,30 +459,97 @@ internal object IosPlayback : PlaybackHandle {
                 }
                 return@launch
             }
-            engine.load(extracted.url, extracted.headers)
-            engine.play()
         }
     }
 
-    private suspend fun resolve(song: Song): InnerTubeXResolver.Extracted? {
+    /**
+     * The ask ladder, each rung loaded into the engine and *watched*: a rung
+     * only counts when its item actually becomes ReadyToPlay. M4A (AAC) is
+     * asked first because AVFoundation decodes it everywhere, while the AUTO
+     * rung's usual winner — Opus in WebM, which the phone plays happily —
+     * is the one format the system player can refuse, and a refused item
+     * otherwise reads as a load that never ends.
+     */
+    private suspend fun loadFirstPlayable(song: Song, gen: Int): Boolean {
         val maxKbps = AppSettings.audioQualityWifi.value.maxKbps
-        val asks: List<suspend () -> InnerTubeXResolver.Extracted?> = listOf(
-            { InnerTubeXResolver.extract(song.videoId, maxKbps) },
-            { InnerTubeXResolver.extract(song.videoId, maxKbps, requireM4a = true) },
-            { InnerTubeXResolver.extract(song.videoId, 10_000, client = InnerTubeXResolver.VISIONOS_CLIENT) },
+        val asks: List<Pair<String, suspend () -> InnerTubeXResolver.Extracted?>> = listOf(
+            "m4a" to { InnerTubeXResolver.extract(song.videoId, maxKbps, requireM4a = true) },
+            "auto" to { InnerTubeXResolver.extract(song.videoId, maxKbps) },
+            "visionos" to { InnerTubeXResolver.extract(song.videoId, 10_000, client = InnerTubeXResolver.VISIONOS_CLIENT) },
         )
-        for (ask in asks) {
-            val got = try {
-                ask()
+        for ((name, ask) in asks) {
+            if (gen != generation) return false
+            val stream = try {
+                withTimeoutOrNull(ASK_TIMEOUT_MS) { ask() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                TrackLog.w("BitChord", "IosPlayback: ask failed for ${song.videoId}: ${e.message}", about = song.videoId)
+                TrackLog.w("BitChord", "IosPlayback: $name ask failed for ${song.videoId}: ${e.message}", about = song.videoId)
                 null
             }
-            if (got != null) return got
+            if (stream == null) {
+                TrackLog.w("BitChord", "IosPlayback: $name ask served nothing for ${song.videoId}", about = song.videoId)
+                continue
+            }
+            TrackLog.d(
+                "BitChord",
+                "IosPlayback: $name ask -> ${stream.profileId} ${stream.kbps}kbps ${stream.mimeType}",
+                about = song.videoId,
+            )
+            engine.load(stream.url, stream.headers)
+            engine.play()
+            if (awaitReady(gen)) {
+                TrackLog.d("BitChord", "IosPlayback: $name ask playing ${song.videoId}", about = song.videoId)
+                return true
+            }
+            TrackLog.w(
+                "BitChord",
+                "IosPlayback: $name ask never became ready for ${song.videoId} (failed=${engine.failed()})",
+                about = song.videoId,
+            )
         }
-        return null
+        return false
+    }
+
+    /** Polls the item to ReadyToPlay, giving up on failure or the rung's budget. */
+    private suspend fun awaitReady(gen: Int): Boolean {
+        var waitedMs = 0L
+        while (waitedMs < READY_TIMEOUT_MS) {
+            if (gen != generation) return false
+            if (engine.ready()) return true
+            if (engine.failed()) return false
+            delay(READY_POLL_MS)
+            waitedMs += READY_POLL_MS
+        }
+        return gen == generation && engine.ready()
+    }
+
+    override fun playNext(song: Song) {
+        if (_queue.value.isEmpty()) {
+            playQueue(listOf(song), 0)
+            return
+        }
+        val at = (_queueIndex.value + 1).coerceIn(0, _queue.value.size)
+        _queue.value = _queue.value.toMutableList().apply { add(at, song) }
+        rebuildOrder()
+    }
+
+    override fun addToQueue(song: Song) {
+        if (_queue.value.isEmpty()) {
+            playQueue(listOf(song), 0)
+            return
+        }
+        _queue.value = _queue.value + song
+        rebuildOrder()
+    }
+
+    private companion object {
+        /** One ask's whole budget, cipher-solving included on a cold start. */
+        const val ASK_TIMEOUT_MS = 25_000L
+
+        /** How long a loaded item may take to reach ReadyToPlay before its rung is given up. */
+        const val READY_TIMEOUT_MS = 12_000L
+        const val READY_POLL_MS = 200L
     }
 
     // — Advance —
