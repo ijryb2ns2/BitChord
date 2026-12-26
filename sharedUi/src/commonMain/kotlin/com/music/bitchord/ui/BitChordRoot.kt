@@ -327,9 +327,9 @@ fun BitChordRoot() {
                                 onItemClick = { item, shelfTitle ->
                                     shelfSong(item)?.let { song ->
                                         val shelves = if (selectedChip != null) {
-                                            (visibleHomeChipFeed as? UiState.Success)?.data
+                                            (visibleHomeChipFeed as? UiState.Success<List<HomeShelf>>)?.data
                                         } else {
-                                            (visibleHomeState as? UiState.Success)?.data
+                                            (visibleHomeState as? UiState.Success<List<HomeShelf>>)?.data
                                         }
                                         playShelf(shelves?.firstOrNull { it.title == shelfTitle }, song)
                                     }
@@ -390,7 +390,7 @@ fun BitChordRoot() {
                                 listState = libraryList,
                                 onShelfItemClick = { item ->
                                     shelfSong(item)?.let { song ->
-                                        val shelves = (libraryState as? UiState.Success)?.data
+                                        val shelves = (libraryState as? UiState.Success<List<HomeShelf>>)?.data
                                         playShelf(
                                             shelves?.firstOrNull { shelf ->
                                                 shelf.items.any { it.videoId == song.videoId }
