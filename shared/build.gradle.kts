@@ -85,7 +85,23 @@ kotlin {
             api("io.ktor:ktor-client-encoding:3.5.2")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
+        // Vendored InnerTubeX/QuackJS common sources: their expect/actual
+        // pairs need the same two-level shape upstream has, with the actuals
+        // in iosMain — one flat source set is an error.
+        val ixNativeMain by creating {
+            dependsOn(commonMain.get())
+            dependencies {
+                api("io.ktor:ktor-client-core:3.5.2")
+                api("io.ktor:ktor-client-content-negotiation:3.5.2")
+                api("io.ktor:ktor-client-encoding:3.5.2")
+                api("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+                api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+                api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+                api("org.jetbrains.kotlinx:kotlinx-io-core:0.9.3")
+            }
+        }
         val iosMain by getting {
+            dependsOn(ixNativeMain)
             dependencies {
                 api("io.ktor:ktor-client-darwin:3.5.2")
                 // InnerTubeX + QuackJS are vendored as source under iosMain
