@@ -116,9 +116,9 @@ jobs:
           retention-days: 14
   ios:
     name: iOS compile
-    # Intel runner: compiling the arm64 klibs works from an x64 host, and the
-    # arm64 macOS capacity notice would otherwise park the job in the queue.
-    runs-on: macos-15-intel
+    # macos-15-intel pool is being drained (jobs start then get cancelled
+    # mid-build); arm64 klibs + simulator arm64 build fine from arm64 hosts.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -214,7 +214,7 @@ jobs:
 
   ipa:
     name: iOS unsigned .ipa
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
