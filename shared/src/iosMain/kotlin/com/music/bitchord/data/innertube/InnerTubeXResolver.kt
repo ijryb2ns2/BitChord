@@ -39,13 +39,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import com.music.bitchord.data.ConcurrentHashMap
+import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDate
+import platform.Foundation.dataUsingEncoding
+import kotlin.concurrent.Volatile
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 
 /** YouTube stream extraction through InnerTubeX's live-benchmarked client catalog and cipher tiers. */
+@OptIn(ExperimentalForeignApi::class)
 object InnerTubeXResolver {
 
     private const val TAG = "BitChord"
@@ -142,7 +146,7 @@ object InnerTubeXResolver {
             return
         }
         val tmp = "$dir/$key.tmp"
-        (value as NSString).writeToFile(tmp, true)
+        (value as NSString).dataUsingEncoding(NSUTF8StringEncoding)?.writeToFile(tmp, true)
         manager.removeItemAtPath(file, null)
         manager.moveItemAtPath(tmp, file, null)
         // Players rotate every few days; only the newest are worth their megabytes.

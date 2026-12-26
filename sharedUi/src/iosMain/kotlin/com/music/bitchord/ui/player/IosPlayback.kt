@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.ui.player
 
 import com.music.bitchord.data.LikeState

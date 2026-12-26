@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.music.bitchord.data
 
 import platform.Foundation.NSLog
