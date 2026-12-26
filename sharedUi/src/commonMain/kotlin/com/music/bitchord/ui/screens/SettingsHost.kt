@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.flow.StateFlow
@@ -99,6 +100,14 @@ interface SettingsHost {
     val appIconOptions: List<AppIconOption>
     val currentAppIconId: String
     fun applyAppIcon(id: String)
+
+    /**
+     * The Sources page. Android draws its own screen; a platform without the
+     * addon registry answers with its honest standing page instead of
+     * switches that write nowhere.
+     */
+    @Composable
+    fun SourcesPage(contentPadding: PaddingValues) {}
 
     @Composable
     fun AppIconPreview(option: AppIconOption, modifier: Modifier)

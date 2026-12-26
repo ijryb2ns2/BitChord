@@ -62,6 +62,31 @@ import com.music.bitchord.ui.screens.SettingsChoicePage
 import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.theme.BitChordTheme
 import dev.chrisbanes.haze.HazeState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.innertube.InnertubeParser
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.settings.BitPerfectMode
+import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.sharedui.resources.downloads
+import com.music.bitchord.sharedui.resources.ios_feature_unavailable
+import com.music.bitchord.sharedui.resources.sources
+import com.music.bitchord.ui.player.MiniPlayer
+import com.music.bitchord.ui.player.NowPlayingScreen
+import com.music.bitchord.ui.player.PlayerPlatform
+import com.music.bitchord.ui.player.createPlaybackHandle
+import com.music.bitchord.ui.screens.SettingsPlatform
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
@@ -86,7 +111,16 @@ private const val TAB_SEARCH = 4
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BitChordRoot() {
-    BitChordTheme {
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    BitChordTheme(
+        darkTheme = when (themeMode) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        },
+        font = appFont,
+    ) {
         var selectedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
         val hazeState = remember { HazeState() }
         val homeList = rememberLazyListState()
@@ -130,6 +164,22 @@ fun BitChordRoot() {
                 somethingWentWrong = somethingWentWrong,
             )
         }
+        // Playback: the platform handle (AVPlayer on iOS) and whether the
+        // full player is raised over the tabs.
+        val playback = remember { createPlaybackHandle() }
+        var playerExpanded by remember { mutableStateOf(false) }
+        val iosUnavailable = composeStringResource(Res.string.ios_feature_unavailable)
+        val pbSong by playback.currentSong.collectAsStateWithLifecycle()
+        val pbIsPlaying by playback.isPlaying.collectAsStateWithLifecycle()
+        val pbIsLoading by playback.isLoading.collectAsStateWithLifecycle()
+        val pbQueue by playback.queue.collectAsStateWithLifecycle()
+        val pbQueueIndex by playback.queueIndex.collectAsStateWithLifecycle()
+        val pbDurationMs by playback.durationMs.collectAsStateWithLifecycle()
+        val pbShuffle by playback.shuffleEnabled.collectAsStateWithLifecycle()
+        val pbRepeat by playback.repeatMode.collectAsStateWithLifecycle()
+        val pbAutoplay by playback.autoplayEnabled.collectAsStateWithLifecycle()
+        val likeOverrides by LikeState.overrides.collectAsStateWithLifecycle()
+
         val homeState by feeds.home.collectAsStateWithLifecycle()
         val homeRefreshing by feeds.homeRefreshing.collectAsStateWithLifecycle()
         val homeLoadingMore by feeds.homeLoadingMore.collectAsStateWithLifecycle()
@@ -187,6 +237,29 @@ fun BitChordRoot() {
         val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
             val loaded = homeChipFeed as? UiState.Success
             if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
+        }
+
+        // A shelf card with a track plays it in its shelf's company; a card
+        // without one opens its page — the detail wave's business, still a
+        // no-op here.
+        fun shelfSong(item: ShelfItem): Song? = item.videoId?.let { videoId ->
+            Song(
+                videoId = videoId,
+                title = item.title,
+                artist = InnertubeParser.artistFromSubtitle(item.subtitle),
+                thumbnailUrl = item.thumbnailUrl,
+                isVideo = item.isVideo,
+            )
+        }
+
+        fun playShelf(shelf: HomeShelf?, song: Song) {
+            val songs = shelf?.items?.mapNotNull { shelfSong(it) }.orEmpty()
+            val start = songs.indexOfFirst { it.videoId == song.videoId }
+            if (songs.isEmpty() || start < 0) {
+                playback.playQueue(listOf(song), 0)
+            } else {
+                playback.playQueue(songs, start)
+            }
         }
 
         val tabs = listOf(
@@ -251,7 +324,16 @@ fun BitChordRoot() {
                             TAB_HOME -> HomeScreen(
                                 state = if (selectedChip != null) visibleHomeChipFeed else visibleHomeState,
                                 listState = homeList,
-                                onItemClick = { _, _ -> },
+                                onItemClick = { item, shelfTitle ->
+                                    shelfSong(item)?.let { song ->
+                                        val shelves = if (selectedChip != null) {
+                                            (visibleHomeChipFeed as? UiState.Success)?.data
+                                        } else {
+                                            (visibleHomeState as? UiState.Success)?.data
+                                        }
+                                        playShelf(shelves?.firstOrNull { it.title == shelfTitle }, song)
+                                    }
+                                },
                                 onRetry = {
                                     selectedChip?.let(feeds::selectHomeChip) ?: feeds.loadHome()
                                 },
@@ -263,6 +345,7 @@ fun BitChordRoot() {
                                 contentPadding = contentPadding,
                                 title = composeStringResource(Res.string.listen_now),
                                 signedIn = signedIn,
+                                currentSong = pbSong,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onLoadMore = {
                                     if (selectedChip != null) feeds.loadMoreHomeChip() else feeds.loadMoreHome()
@@ -290,7 +373,9 @@ fun BitChordRoot() {
                                 state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesList,
-                                onItemClick = {},
+                                onItemClick = { item ->
+                                    shelfSong(item)?.let { playback.playQueue(listOf(it), 0) }
+                                },
                                 onRetry = feeds::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 refreshing = mixesRefreshing,
@@ -303,7 +388,17 @@ fun BitChordRoot() {
                                 signedIn = signedIn,
                                 state = libraryState,
                                 listState = libraryList,
-                                onShelfItemClick = {},
+                                onShelfItemClick = { item ->
+                                    shelfSong(item)?.let { song ->
+                                        val shelves = (libraryState as? UiState.Success)?.data
+                                        playShelf(
+                                            shelves?.firstOrNull { shelf ->
+                                                shelf.items.any { it.videoId == song.videoId }
+                                            },
+                                            song,
+                                        )
+                                    }
+                                },
                                 onShelfItemLongPress = {},
                                 onNewPlaylist = {},
                                 onShowAll = {},
@@ -322,8 +417,8 @@ fun BitChordRoot() {
                                 query = searchQuery,
                                 onQueryChange = feeds::onQueryChange,
                                 filter = searchFilter,
-                                currentSong = null,
-                                isPlaying = false,
+                                currentSong = pbSong,
+                                isPlaying = pbIsPlaying,
                                 onFilterChange = feeds::onFilterChange,
                                 results = searchResults,
                                 loadingMore = searchLoadingMore,
@@ -332,10 +427,10 @@ fun BitChordRoot() {
                                 scrollResetTrigger = searchScrollReset,
                                 focusRequested = false,
                                 onFocusHandled = {},
-                                onSongClick = { _, _ -> },
+                                onSongClick = { songs, index -> playback.playQueue(songs, index) },
                                 onSongLongPress = {},
                                 onSongSwipe = {},
-                                onTopResultPlay = {},
+                                onTopResultPlay = { playback.playQueue(listOf(it), 0) },
                                 onTopResultPlaylist = {},
                                 onBrowseClick = {},
                                 history = searchHistory,
@@ -371,21 +466,21 @@ fun BitChordRoot() {
                                 // this root ships with.
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onSignOut = { AuthUi.host.signOut() },
-                                onAccountScrobbling = {},
-                                onEqualizer = {},
-                                onOpenReplay = {},
-                                onDriveBackup = {},
-                                onLyricsSources = {},
-                                onCustomizeHome = {},
-                                onTranslationLanguage = {},
-                                onSources = {},
-                                onListenTogether = {},
-                                onWearOs = {},
-                                onSpotifyCanvasAuth = {},
-                                onAppLanguage = {},
-                                onEditSignatureApi = {},
-                                onConfirmBitPerfect = {},
-                                onConfirmFixedVolume = {},
+                                onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
+                                onEqualizer = { navigator.push(AppRoute.Equalizer) },
+                                onOpenReplay = { navigator.push(AppRoute.Replay) },
+                                onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
+                                onLyricsSources = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onCustomizeHome = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onTranslationLanguage = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onSources = { navigator.push(AppRoute.Sources) },
+                                onListenTogether = { navigator.push(AppRoute.ListenTogether) },
+                                onWearOs = { navigator.push(AppRoute.WearOs) },
+                                onSpotifyCanvasAuth = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onAppLanguage = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onEditSignatureApi = { PlayerPlatform.host.showMessage(iosUnavailable) },
+                                onConfirmBitPerfect = { on -> AppSettings.setBitPerfectMode(if (on) BitPerfectMode.USB_DIRECT else BitPerfectMode.OFF) },
+                                onConfirmFixedVolume = { PlayerPlatform.host.showMessage(iosUnavailable) },
                                 contentPadding = pagePadding,
                                 section = (entry.route as? AppRoute.SettingsSection)?.category,
                                 onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
@@ -396,9 +491,31 @@ fun BitChordRoot() {
                             SettingsChoicePage(
                                 choice = (entry.route as AppRoute.SettingsChoice).choice,
                                 onChosen = { navigator.pop() },
-                                onConfirmBitPerfect = {},
+                                onConfirmBitPerfect = { on -> AppSettings.setBitPerfectMode(if (on) BitPerfectMode.USB_DIRECT else BitPerfectMode.OFF) },
                                 contentPadding = pagePadding,
                             )
+
+                        entry.route == AppRoute.Sources ->
+                            SettingsPlatform.host.SourcesPage(pagePadding)
+
+                        entry.route == AppRoute.Downloads,
+                        entry.route == AppRoute.AccountScrobbling,
+                        entry.route == AppRoute.Equalizer,
+                        entry.route == AppRoute.EqualizerPresets,
+                        entry.route == AppRoute.Replay,
+                        entry.route == AppRoute.DriveBackup,
+                        entry.route == AppRoute.DriveDevices,
+                        entry.route == AppRoute.ListenTogether,
+                        entry.route == AppRoute.WearOs,
+                        entry.route == AppRoute.Connect,
+                        entry.route == AppRoute.Spotify,
+                        entry.route == AppRoute.Discord,
+                        entry.route == AppRoute.History,
+                        entry.route == AppRoute.Moods,
+                        is AppRoute.LibraryShowAll,
+                        is AppRoute.ArtistShelf,
+                        ->
+                            IosUnavailablePage(contentPadding = pagePadding)
 
                         else -> tabPages()
                     }
@@ -412,6 +529,8 @@ fun BitChordRoot() {
                         AppRoute.Settings -> composeStringResource(Res.string.settings)
                         is AppRoute.SettingsSection -> composeStringResource(route.category.title)
                         is AppRoute.SettingsChoice -> composeStringResource(route.choice.title)
+                        AppRoute.Sources -> composeStringResource(Res.string.sources)
+                        AppRoute.Downloads -> composeStringResource(Res.string.downloads)
                         else -> tabs[selectedTab].label
                     },
                     scrolled = {
@@ -455,7 +574,112 @@ fun BitChordRoot() {
                         },
                     )
                 }
+
+                // Playback over the pages: the phone's mini bar floating above
+                // the tab bar, and the shared player raised over everything —
+                // its phone sheet shape, its wide panel at tablet widths
+                // (the window itself decides, through [windowWidth]).
+                pbSong?.let { song ->
+                    if (!playerExpanded) {
+                        MiniPlayer(
+                            song = song,
+                            isPlaying = pbIsPlaying,
+                            isLoading = pbIsLoading,
+                            hazeState = hazeState,
+                            onPlayPause = { playback.togglePlayPause() },
+                            onNext = { playback.next() },
+                            onPrevious = { playback.previous() },
+                            onExpand = { playerExpanded = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = if (entry == null) 86.dp else 14.dp),
+                        )
+                    } else {
+                        NowPlayingScreen(
+                            song = song,
+                            isPlaying = pbIsPlaying,
+                            isLoading = pbIsLoading,
+                            position = playback.position,
+                            durationMs = pbDurationMs,
+                            audioVersionSwitching = false,
+                            qualityUpgraded = false,
+                            queue = pbQueue,
+                            queueIndex = pbQueueIndex,
+                            hasPrevious = pbQueueIndex > 0 || pbRepeat == 1,
+                            hasNext = pbQueueIndex < pbQueue.lastIndex || pbRepeat == 1,
+                            repeatMode = pbRepeat,
+                            shuffleEnabled = pbShuffle,
+                            autoplayEnabled = pbAutoplay,
+                            signedIn = signedIn,
+                            accountName = account?.name,
+                            likeStatus = likeOverrides[song.videoId] ?: song.likeStatus ?: LikeStatus.INDIFFERENT,
+                            onToggleLike = {
+                                if (signedIn) playback.toggleLike(song)
+                                else PlayerPlatform.host.showMessage(iosUnavailable)
+                            },
+                            onPlayPause = { playback.togglePlayPause() },
+                            onNext = { playback.next() },
+                            onPrevious = { playback.previous() },
+                            previousRestarts = { playback.previousRestarts() },
+                            currentPlaybackSong = { playback.currentSong.value },
+                            onBlockedControl = {},
+                            onSeek = { playback.seek(it) },
+                            onSeekFraction = { playback.seekFraction(it) },
+                            onToggleShuffle = { playback.toggleShuffle() },
+                            onCycleRepeat = { playback.cycleRepeat() },
+                            onToggleAutoplay = { playback.toggleAutoplay() },
+                            onJumpTo = { playback.jumpTo(it) },
+                            onRemoveFromQueue = { playback.removeFromQueue(it) },
+                            onMoveInQueue = { from, to -> playback.moveInQueue(from, to) },
+                            onClearQueue = { playback.clearQueue() },
+                            onOpenMenu = {},
+                            onOpenAlbum = {},
+                            onOpenArtist = { _, _ -> },
+                            onOpenPlaybackSource = {},
+                            onListenTogether = {},
+                            lyrics = null,
+                            lyricsSource = null,
+                            lyricsProviderStates = emptyMap(),
+                            onSelectLyricsProvider = {},
+                            lyricsUnavailable = true,
+                            lyricsOffsetOpen = false,
+                            onDismissLyricsOffset = {},
+                            windowWidth = windowWidth,
+                            windowHeight = maxHeight,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // The sheet's own settle: a deliberate pull down puts
+                        // the player back into its bar.
+                        Box(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(30.dp)
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures { _, dy ->
+                                        if (dy > 40f) playerExpanded = false
+                                    }
+                                },
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/**
+ * A pushed route whose page still lives Android-side. The row that opens it
+ * works — this is what it opens with until that page's wave lands, said
+ * plainly rather than as a blank page.
+ */
+@Composable
+private fun IosUnavailablePage(contentPadding: PaddingValues) {
+    Box(Modifier.fillMaxSize().padding(contentPadding)) {
+        Text(
+            text = composeStringResource(Res.string.ios_feature_unavailable),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 }

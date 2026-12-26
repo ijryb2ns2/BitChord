@@ -57,6 +57,27 @@ import platform.UIKit.popoverPresentationController
 import platform.posix.memcpy
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.music.bitchord.sharedui.resources.ios_feature_unavailable
+import com.music.bitchord.sharedui.resources.ios_source_builtin_active
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsBytes
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The settings screen's services on iOS.
@@ -235,6 +256,63 @@ internal object IosSettingsHost : SettingsHost {
         }
     }
 
+    /**
+     * The Sources page on iOS. The addon registry is Android's app-side
+     * subsystem and has not been ported; until it is, this page names the
+     * sources that exist here — YouTube Music's own catalogue, always on —
+     * and which do not, rather than drawing switches that write nowhere.
+     */
+    @Composable
+    override fun SourcesPage(contentPadding: PaddingValues) {
+        LazyColumn(
+            contentPadding = contentPadding,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item {
+                ListItem(
+                    headlineContent = { Text("YouTube Music") },
+                    supportingContent = { Text(stringResource(Res.string.ios_source_builtin_active)) },
+                    leadingContent = { Icon(Icons.Filled.MusicNote, contentDescription = null) },
+                    trailingContent = {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Add-ons") },
+                    supportingContent = { Text(stringResource(Res.string.ios_feature_unavailable)) },
+                    leadingContent = { Icon(Icons.Filled.Extension, contentDescription = null) },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("WebDAV") },
+                    supportingContent = { Text(stringResource(Res.string.ios_feature_unavailable)) },
+                    leadingContent = { Icon(Icons.Filled.Cloud, contentDescription = null) },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("SMB") },
+                    supportingContent = { Text(stringResource(Res.string.ios_feature_unavailable)) },
+                    leadingContent = { Icon(Icons.Filled.Storage, contentDescription = null) },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Local files") },
+                    supportingContent = { Text(stringResource(Res.string.ios_feature_unavailable)) },
+                    leadingContent = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                )
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Automix model files — the same three release assets Android fetches.
     // ---------------------------------------------------------------------
@@ -287,42 +365,35 @@ internal object IosSettingsHost : SettingsHost {
             else AutomixModelState.Failed
     }
 
-    private suspend fun fetchOne(model: ModelAsset): Unit = suspendCancellableCoroutine { cont ->
-        val url = NSURL.URLWithString(RELEASE_URL + model.fileName)
-        if (url == null) {
-            cont.resumeWithException(IllegalArgumentException("bad model url"))
-            return@suspendCancellableCoroutine
+    // The release host answers with a redirect to its CDN; the Darwin
+    // transport follows it the way the feeds' artwork does. (The NSURLSession
+    // ask this replaced never landed bytes on device.)
+    private val modelClient = HttpClient(Darwin) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 300_000
+            connectTimeoutMillis = 30_000
         }
-        val task = NSURLSession.sharedSession.dataTaskWithURL(url) { data, _, error ->
-            try {
-                if (error != null || data == null) error("download failed: $error")
-                val bytes = data.toByteArray()
-                if (bytes.size.toLong() != model.bytes) {
-                    error("size mismatch: ${bytes.size} != ${model.bytes}")
-                }
-                val digest = sha256(bytes).joinToString("") { b ->
-                    (b.toInt() and 0xff).toString(16).padStart(2, '0')
-                }
-                if (digest != model.sha256) error("sha256 mismatch: $digest")
-                val dir = modelsDir()
-                // Positional: K/N's selector-derived labels are not worth
-                // guessing at when the C signature is fixed.
-                NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
-                // Not apply{}: inside it, `bytes` would resolve to
-                // NSData.bytes (the receiver's member), shadowing the
-                // downloaded payload.
-                val nsData = NSMutableData()
-                bytes.usePinned { pinned ->
-                    nsData.appendBytes(pinned.addressOf(0), bytes.size.toULong())
-                }
-                val ok = nsData.writeToFile(pathFor(model), true)
-                if (!ok) error("couldn't write model to disk")
-                cont.resume(Unit)
-            } catch (e: Throwable) {
-                cont.resumeWithException(e)
-            }
+    }
+
+    private suspend fun fetchOne(model: ModelAsset) {
+        val bytes = modelClient.get(RELEASE_URL + model.fileName).bodyAsBytes()
+        if (bytes.size.toLong() != model.bytes) {
+            error("size mismatch: ${bytes.size} != ${model.bytes}")
         }
-        task.resume()
+        val digest = sha256(bytes).joinToString("") { b ->
+            (b.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        if (digest != model.sha256) error("sha256 mismatch: $digest")
+        val dir = modelsDir()
+        NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)
+        // Not apply{}: inside it, `bytes` would resolve to
+        // NSData.bytes (the receiver's member), shadowing the downloaded bytes.
+        val nsData = NSMutableData()
+        bytes.usePinned { pinned ->
+            nsData.appendBytes(pinned.addressOf(0), bytes.size.toULong())
+        }
+        val ok = nsData.writeToFile(pathFor(model), true)
+        if (!ok) error("couldn't write model to disk")
     }
 
     // ---------------------------------------------------------------------

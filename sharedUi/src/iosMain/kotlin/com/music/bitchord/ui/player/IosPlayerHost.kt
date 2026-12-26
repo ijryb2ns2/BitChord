@@ -17,6 +17,15 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import platform.Foundation.NSLog
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.viewinterop.UIKitView
+import com.music.bitchord.data.settings.AppSettings
+import kotlinx.coroutines.delay
+import platform.AVFoundation.AVLayerVideoGravityResizeAspect
+import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
+import platform.AVKit.AVPlayerViewController
 
 /**
  * [PlayerSettingsSource] on iOS: every setting stands at the value the phone's
@@ -25,10 +34,10 @@ import platform.Foundation.NSLog
  * so the UI reads back exactly what it set.
  */
 internal class IosPlayerSettingsSource : PlayerSettingsSource {
-    override val animatedCanvas = MutableStateFlow(true)
+    override val animatedCanvas = AppSettings.animatedCanvas
     override val disableArtistVideo = MutableStateFlow(false)
-    override val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
-    override val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
+    override val audioQualityCellular = AppSettings.audioQualityCellular
+    override val audioQualityWifi = AppSettings.audioQualityWifi
     override val canvasOverCellular = MutableStateFlow(false)
     override val fullBleedArtwork = MutableStateFlow(true)
     override val portraitCoverArt = MutableStateFlow(false)
@@ -128,6 +137,41 @@ internal object IosPlayerHost : PlayerHost {
     /** Canvas clips decode through Android's engine; the surface draws nothing until that wave. */
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = Unit
+
+    /** AVPlayer shows a picture on iOS, so the video deck is live here. */
+    override val musicVideoSupported: Boolean = true
+
+    /**
+     * "Replace music videos with tracks" is honoured as picture policy: under
+     * the setting the video is heard as its song and no picture ever loads;
+     * inside a party everyone hears the one cut, picture included.
+     */
+    override fun showsMusicVideoPicture(videoId: String): Boolean =
+        !AppSettings.preferMusicOnly.value ||
+            com.music.bitchord.data.listentogether.ListenTogether.state.value.inParty
+
+    @Composable
+    override fun MusicVideo(
+        videoId: String,
+        fit: Boolean,
+        onRenderedChanged: (Boolean) -> Unit,
+        modifier: Modifier,
+    ) {
+        val scope = rememberCoroutineScope()
+        val controller = remember { AVPlayerViewController() }
+        controller.player = IosVideoPlayer.player
+        controller.showsPlaybackControls = false
+        controller.videoGravity =
+            if (fit) AVLayerVideoGravityResizeAspect else AVLayerVideoGravityResizeAspectFill
+        LaunchedEffect(videoId) {
+            IosVideoPlayer.loadFor(videoId, scope)
+            while (!IosVideoPlayer.isReadyFor(videoId)) {
+                delay(300)
+            }
+            onRenderedChanged(true)
+        }
+        UIKitView(factory = { controller.view }, modifier = modifier)
+    }
 
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? = null

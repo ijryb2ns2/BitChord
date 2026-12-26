@@ -812,4 +812,6 @@
         <item quantity="one">Downloads · %1$d failed</item>
         <item quantity="other">Downloads · %1$d failed</item>
     </plurals>
+    <string name="ios_feature_unavailable">Not available on iOS yet</string>
+    <string name="ios_source_builtin_active">Built-in · always active</string>
 </resources>
