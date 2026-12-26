@@ -42,6 +42,7 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
+import platform.darwin.dispatch_get_main_queue
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
 
@@ -61,8 +62,13 @@ internal class IosAudioEngine(
 
     private val player = AVPlayer()
 
+    // Retained: releasing the token unregisters the observer.
+    private var observerToken: Any? = null
+
     init {
-        player.addPeriodicTimeObserverForInterval(CMTimeMakeWithSeconds(0.25, 600), null) { _ ->
+        observerToken = player.addPeriodicTimeObserverForInterval(
+            CMTimeMakeWithSeconds(0.25, 600), dispatch_get_main_queue(),
+        ) { _ ->
             val item = player.currentItem
             val posSeconds = CMTimeGetSeconds(player.currentTime())
             val durSeconds = item?.let { CMTimeGetSeconds(it.duration) } ?: Double.NaN

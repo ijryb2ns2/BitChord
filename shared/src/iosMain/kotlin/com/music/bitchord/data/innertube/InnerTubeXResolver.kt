@@ -100,7 +100,9 @@ object InnerTubeXResolver {
         prefs = store
         poTokens = poTokenProvider
         playerDir = filesDir + "/innertubex_players"
-        NSFileManager.defaultManager.createDirectoryAtPath(playerDir!!, true, null, null)
+        runCatching {
+            NSFileManager.defaultManager.createDirectoryAtPath(playerDir!!, true, null, null)
+        }
         scope.launch {
             cipherService.setPreprocessedPlayerCache(::readPlayer, ::writePlayer)
             warm(WARM_DELAY_MS)

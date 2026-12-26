@@ -59,11 +59,15 @@ fun MainViewController(): UIViewController {
         SettingsHost.install(IosSettingsHost)
         // Stream resolution: InnerTubeX over the Darwin transport, its
         // player cache under the app's files directory.
-        com.music.bitchord.data.innertube.InnerTubeXResolver.init(
-            NSHomeDirectory() + "/files",
-            com.music.bitchord.ui.player.IosPlayerConfigStore,
-            null,
-        )
+        // Guarded: a resolver that cannot start must not take the whole
+        // app down with it — playback then fails per track, in the log.
+        runCatching {
+            com.music.bitchord.data.innertube.InnerTubeXResolver.init(
+                NSHomeDirectory() + "/files",
+                com.music.bitchord.ui.player.IosPlayerConfigStore,
+                null,
+            )
+        }
         // Artwork transport: with no network fetcher registered, every
         // AsyncImage on iOS — covers and the account avatar alike — fails
         // silently and draws nothing. Android registers OkHttp's in its
