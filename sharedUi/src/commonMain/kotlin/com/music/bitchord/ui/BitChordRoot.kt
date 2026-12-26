@@ -66,10 +66,8 @@ import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.ui.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -686,7 +684,7 @@ fun BitChordRoot() {
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .offset { IntOffset(0, (playerDrag.offset ?: 0f).roundToInt()) }
+                                    .graphicsLayer { translationY = playerDrag.offset ?: 0f }
                                     .anchoredDraggable(playerDrag, Orientation.Vertical),
                             ) {
                         NowPlayingScreen(
