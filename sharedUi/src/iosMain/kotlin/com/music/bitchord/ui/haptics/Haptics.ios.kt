@@ -13,6 +13,10 @@ import platform.CoreHaptics.CHHapticEventParameterIDHapticIntensity
 import platform.CoreHaptics.CHHapticEventParameterIDHapticSharpness
 import platform.CoreHaptics.CHHapticEventTypeHapticTransient
 import platform.CoreHaptics.CHHapticPattern
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import platform.Foundation.NSError
 import platform.Foundation.NSLock
 
 /**
@@ -141,11 +145,37 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
     private val lock = NSLock()
     private val compiled = HashMap<Haptic, CHHapticPattern>()
 
+    init {
+        // The system can stop the engine under us (another audio session,
+        // the motor being reserved elsewhere). Without these handlers the
+        // next pattern player raises inside startAtTime: — and an ObjC
+        // exception crossing Kotlin frames aborts the process, which is
+        // exactly the mid-use crash this device once caused on player taps.
+        engine.resetHandler = { restart() }
+        engine.stoppedHandler = { restart() }
+    }
+
+    private fun restart() {
+        memScoped {
+            val error = alloc<ObjCObjectVar<NSError>>()
+            engine.startAndReturnError(error.ptr)
+        }
+    }
+
     fun play(haptic: Haptic): Boolean {
         val pattern = synchronizedCompiled(haptic)
-        val player = engine.createPlayerWithPattern(pattern, null) ?: return false
-        player.startAtTime(0.0, null)
-        return true
+        // Every call carries a real error out-param: with a nil one, a
+        // stopped engine raises instead of returning NO, and that raise
+        // cannot be caught from Kotlin. A failed start is not fatal — the
+        // player creation/start below simply comes back false.
+        return runCatching {
+            memScoped {
+                val error = alloc<ObjCObjectVar<NSError>>()
+                engine.startAndReturnError(error.ptr)
+                val player = engine.createPlayerWithPattern(pattern, error.ptr) ?: return@memScoped false
+                player.startAtTime(0.0, error.ptr)
+            }
+        }.getOrDefault(false)
     }
 
     private fun synchronizedCompiled(haptic: Haptic): CHHapticPattern {
@@ -217,15 +247,20 @@ private class HapticDevice private constructor(private val engine: CHHapticEngin
         }
 
         private fun probe(): HapticDevice? {
-            val engine = try {
-                CHHapticEngine(andReturnError = null)
-            } catch (_: Throwable) {
+            // No motor, no engine: iPads report no haptics support, and
+            // creating one anyway only buys an exception later. (The
+            // try/catch that used to guard this could not catch ObjC
+            // exceptions at all — they terminate the process instead.)
+            if (!runCatching { CHHapticEngine.capabilitiesForHardware().supportsHaptics }.getOrDefault(false)) {
                 return null
             }
-            val started = try {
-                engine.startAndReturnError(null)
-            } catch (_: Throwable) {
-                false
+            val engine = memScoped {
+                val error = alloc<ObjCObjectVar<NSError>>()
+                CHHapticEngine(andReturnError = error.ptr)
+            } ?: return null
+            val started = memScoped {
+                val error = alloc<ObjCObjectVar<NSError>>()
+                engine.startAndReturnError(error.ptr)
             }
             if (!started) return null
             return HapticDevice(engine)
