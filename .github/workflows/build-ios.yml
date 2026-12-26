@@ -157,6 +157,7 @@ jobs:
             # Every probe is guarded: this block runs under bash -eo pipefail.
             echo "::error::ios log lines: $(wc -l < /tmp/gradle-ios.log 2>/dev/null || echo missing)"
             matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-ios.log 2>/dev/null | head -48 || true)
+            { echo "### build errors"; echo "```"; printf '%s\n' "$matches"; echo "```"; } >> "$GITHUB_STEP_SUMMARY" || true
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             else
@@ -201,6 +202,7 @@ jobs:
           if [ "$status" -ne 0 ]; then
             echo "::error::android log lines: $(wc -l < /tmp/gradle-android.log 2>/dev/null || echo missing)"
             matches=$(grep -E -A6 "e: file:|FAILURE:|What went wrong|Caused by:|Could not |Exception|Unresolved|outofmemory|Unable to" /tmp/gradle-android.log 2>/dev/null | head -48 || true)
+            { echo "### build errors"; echo "```"; printf '%s\n' "$matches"; echo "```"; } >> "$GITHUB_STEP_SUMMARY" || true
             if [ -n "$matches" ]; then
               printf '%s\n' "$matches" | sed 's|^|::error::|' || true
             else
