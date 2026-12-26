@@ -249,6 +249,17 @@ fun BitChordRoot() {
         LaunchedEffect(hideHomeChips) {
             if (hideHomeChips && feeds.selectedChip.value != null) feeds.selectHomeChip(null)
         }
+        /** These shelves without the songs the listener disliked, and without any shelf left empty. */
+        fun List<HomeShelf>.withoutDisliked(overrides: Map<String, LikeStatus>): List<HomeShelf> =
+            mapNotNull { shelf ->
+                val kept = shelf.items.filter { item -> overrides[item.videoId] != LikeStatus.DISLIKE }
+                when {
+                    kept.isEmpty() -> null
+                    kept.size == shelf.items.size -> shelf
+                    else -> shelf.copy(items = kept)
+                }
+            }
+
         val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents, hideDislikedSongs, likeOverrides) {
             val loaded = homeState as? UiState.Success
             if (loaded != null && (hideHomeVideos || hideRecents || hideDislikedSongs)) {
@@ -291,17 +302,6 @@ fun BitChordRoot() {
         // A shelf card with a track plays it in its shelf's company; a card
         // without one opens its page — the detail wave's business, still a
         // no-op here.
-
-        /** These shelves without the songs the listener disliked, and without any shelf left empty. */
-        fun List<HomeShelf>.withoutDisliked(overrides: Map<String, LikeStatus>): List<HomeShelf> =
-            mapNotNull { shelf ->
-                val kept = shelf.items.filter { item -> overrides[item.videoId] != LikeStatus.DISLIKE }
-                when {
-                    kept.isEmpty() -> null
-                    kept.size == shelf.items.size -> shelf
-                    else -> shelf.copy(items = kept)
-                }
-            }
 
         fun shelfSong(item: ShelfItem): Song? = item.videoId?.let { videoId ->
             Song(
