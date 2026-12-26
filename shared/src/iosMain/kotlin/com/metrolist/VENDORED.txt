@@ -1,0 +1,9 @@
+InnerTubeX (com.metrolist.innertubex) and QuackJS (meow.nyx.quackjs) are
+vendored here as source for the iOS targets only: JitPack's iosArm64
+variant of innertubex v0.14.0 does not resolve, so the module metadata
+never reaches the iOS compile classpath. Android and desktop keep using
+the published artifact (see jvmSharedMain's dependencies).
+
+Sources: https://github.com/MetrolistGroup/innertubex tag v0.14.0
+(commonMain + nativeMain), https://github.com/MetrolistGroup/quackjs
+tag 0.1.4 (commonMain). Both GPL-3.0, as is this project.
