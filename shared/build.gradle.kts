@@ -81,14 +81,16 @@ kotlin {
             api("io.ktor:ktor-client-websockets:3.5.2")
             api("io.ktor:ktor-client-content-negotiation:3.5.2")
             api("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+            // ContentEncoding, which the vendored InnerTubeX asks through.
+            api("io.ktor:ktor-client-encoding:3.5.2")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
         val iosMain by getting {
             dependencies {
                 api("io.ktor:ktor-client-darwin:3.5.2")
-                // The same stream resolution the phone runs, on this target:
-                // InnerTubeX publishes iosArm64 variants of the artifact.
-                api("com.github.MetrolistGroup.innertubex:innertubex:v0.14.0")
+                // InnerTubeX + QuackJS are vendored as source under iosMain
+                // (see com/metrolist/VENDORED.txt there): JitPack's iosArm64
+                // variant does not resolve on this target.
             }
         }
         commonTest.dependencies {
